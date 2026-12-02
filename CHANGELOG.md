@@ -4,15 +4,21 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 2.7.0 - 2026-12-02
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.7.0 tag and release.
+
 ### Changed
 
 - Run one canonical lint floor for every module with the `lint` gate, in
   addition to its own `.golangci.yml`: the Mono fleet golangci-lint floor,
   strict `exhaustive` and NilAway as a golangci-lint module plugin scoped to
   the module. Each `//nolint` directive must name its linters and give a
-  reason; a reasoned `//nolint:nilaway` is not reported as unused. The floor runs after every other gate of every selected module and
-  reports `[module] lint-floor passed`, `findings` or `failed` per module;
-  only golangci-lint exit status 1 counts as findings. Findings now fail
+  reason; a reasoned `//nolint:nilaway` is not reported as unused. The floor
+  runs after every other gate of every selected module and reports
+  `[module] lint-floor passed`, `findings` or `failed` per module; only
+  golangci-lint exit status 1 counts as findings. Findings now fail
   `golib check` and `golib check --local`; NilAway is no longer advisory.
   Modules adopt the floor by upgrading their pinned tool version. See
   [Verification](docs/verification.md#lint-floor).
