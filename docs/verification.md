@@ -222,10 +222,17 @@ module configuration file cannot weaken the floor, and there is no per-module
 copy that can drift. Source code can still suppress one finding with a
 `//nolint` directive; the floor's nolintlint requires each directive to name
 its linters and give a reason, and reports unused directives, so a bare or
-unexplained `//nolint` is itself a floor finding. A module adopts or updates the floor by moving its pinned
+unexplained `//nolint` is itself a floor finding. Because NilAway runs as a
+module plugin, nolintlint cannot see that a `//nolint:nilaway` directive
+suppressed a finding and would report it as unused; the floor therefore drops
+only nolintlint's `is unused for linter "nilaway"` message. A
+`//nolint:nilaway` directive must still give a reason, and every other linter's
+unused directives are still reported. The tradeoff is that a stale
+`//nolint:nilaway` directive is not reported. A module adopts or updates the floor by moving its pinned
 `tool_version` with `golib upgrade`. Fix findings in code; the floor has no
-baseline, new-issue filter or path exclusion, and its only exclusion is the
-Mono rule that skips bodyclose, errcheck and gosec in `_test.go` files.
+baseline, new-issue filter or path exclusion. Its only exclusions are the
+Mono rule that skips bodyclose, errcheck and gosec in `_test.go` files and the
+NilAway directive rule below.
 
 NilAway runs as the golangci-lint module plugin, scoped with `include-pkgs` to
 the checked module's import path. `golib` builds golangci-lint

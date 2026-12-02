@@ -113,10 +113,19 @@ func TestLintFloorContainsMonoFloorStrictExhaustiveAndNilAway(t *testing.T) {
 	if document.Issues.MaxIssuesPerLinter == nil || *document.Issues.MaxIssuesPerLinter != 0 || document.Issues.MaxSameIssues == nil || *document.Issues.MaxSameIssues != 0 {
 		t.Error("floor must report every issue")
 	}
+	monoTestRule, nilawayDirectiveRule := false, false
 	for _, rule := range document.Linters.Exclusions.Rules {
-		if rule.Path != `_test\.go` || rule.Text != "" || !slices.Equal(rule.Linters, []string{"bodyclose", "errcheck", "gosec"}) {
-			t.Errorf("unexpected exclusion beyond the Mono test-file rule: %+v", rule)
+		switch {
+		case rule.Path == `_test\.go` && rule.Text == "" && slices.Equal(rule.Linters, []string{"bodyclose", "errcheck", "gosec"}):
+			monoTestRule = true
+		case rule.Path == "" && rule.Text == `is unused for linter "nilaway"$` && slices.Equal(rule.Linters, []string{"nolintlint"}):
+			nilawayDirectiveRule = true
+		default:
+			t.Errorf("unexpected exclusion beyond the Mono test-file rule and the NilAway directive rule: %+v", rule)
 		}
+	}
+	if !monoTestRule || !nilawayDirectiveRule || len(document.Linters.Exclusions.Rules) != 2 {
+		t.Errorf("floor exclusions = %+v", document.Linters.Exclusions.Rules)
 	}
 }
 
@@ -226,5 +235,62 @@ func TestLintFloorRepositoryIntegration(t *testing.T) {
 	module := inventory.Module{Directory: ".", ModulePath: "github.com/faustbrian/go-library-tools/v2", Gates: map[string]bool{"lint": true}}
 	if err := runner.lintFloors(t.Context(), os.Stdout, []inventory.Module{module}); err != nil {
 		t.Fatalf("current repository lint floor: %v", err)
+	}
+}
+
+// Real floor runs over small modules prove how //nolint directives interact
+// with the NilAway plugin. They download and build the pinned floor tool, so
+// they are opt-in.
+func TestLintFloorNolintDirectivesIntegration(t *testing.T) {
+	if os.Getenv("GOLIB_LINT_FLOOR_REPOSITORY_INTEGRATION") != "1" {
+		t.Skip("opt-in real lint floor fixtures")
+	}
+	const header = "// Package probe exercises floor suppressions.\npackage probe\n\nimport \"os\"\n\ntype box struct{ v int }\n\nfunc find(ok bool) *box {\n\tif ok {\n\t\treturn &box{v: 1}\n\t}\n\treturn nil\n}\n\n// Remove keeps os imported.\nfunc Remove() error { return os.Remove(\"x\") }\n"
+	for name, test := range map[string]struct {
+		source string
+		want   string
+	}{
+		"reasoned nilaway directive on a real finding passes": {
+			source: "\n// Value suppresses a real finding.\nfunc Value() int {\n\treturn find(false).v //nolint:nilaway // fixture: deliberate nil flow\n}\n",
+		},
+		"nilaway directive without a reason fails": {
+			source: "\n// Value suppresses a real finding without a reason.\nfunc Value() int {\n\treturn find(false).v //nolint:nilaway\n}\n",
+			want:   "directive `//nolint:nilaway` should provide explanation",
+		},
+		"unused errcheck directive fails": {
+			source: "\n// Value has nothing for errcheck to suppress.\nfunc Value() error {\n\treturn os.Remove(\"y\") //nolint:errcheck // fixture: nothing to suppress\n}\n",
+			want:   "is unused for linter \"errcheck\"",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			for file, content := range map[string]string{"go.mod": "module example.com/probe\n\ngo 1.27.0\n", "probe.go": header + test.source} {
+				if err := os.WriteFile(filepath.Join(root, file), []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var analysis bytes.Buffer
+			executor, cleanup, err := NewProcessExecutor(root, &analysis, &analysis)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := cleanup(); err != nil {
+					t.Error(err)
+				}
+			})
+			module := inventory.Module{Directory: ".", ModulePath: "example.com/probe", Gates: map[string]bool{"lint": true}}
+			var output bytes.Buffer
+			err = Runner{Root: root, Executor: executor}.lintFloors(t.Context(), &output, []inventory.Module{module})
+			if test.want == "" {
+				if err != nil || !strings.Contains(output.String(), "[.] lint-floor passed") {
+					t.Fatalf("floor rejected a reasoned NilAway directive: %v\n%s", err, analysis.String())
+				}
+				return
+			}
+			if !errors.Is(err, errLintFloorFindings) || !strings.Contains(analysis.String(), test.want) {
+				t.Fatalf("floor error = %v, want findings containing %q:\n%s", err, test.want, analysis.String())
+			}
+		})
 	}
 }

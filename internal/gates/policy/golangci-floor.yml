@@ -59,6 +59,13 @@ linters:
           - bodyclose
           - errcheck
           - gosec
+      # NilAway runs as a module plugin, and nolintlint cannot see that a
+      # //nolint:nilaway directive suppressed its finding, so it would report
+      # every such directive as unused. Drop only that message; nolintlint
+      # still requires the directive to name nilaway and give a reason.
+      - linters:
+          - nolintlint
+        text: 'is unused for linter "nilaway"$'
 
 issues:
   max-issues-per-linter: 0
