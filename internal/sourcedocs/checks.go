@@ -384,6 +384,32 @@ func checkMarkers(file parsedFile, group *ast.CommentGroup, report *Report) {
 	}
 }
 
+// validCommentLink accepts an http(s) or mailto URL, or a relative link to an
+// existing file or directory inside the repository.
+func validCommentLink(root, relative, target string) bool {
+	parsed, err := url.Parse(target)
+	if err != nil || parsed == nil {
+		return false
+	}
+	if parsed.Scheme != "" {
+		if parsed.Scheme == "mailto" {
+			return parsed.Opaque != ""
+		}
+		return (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != "" && parsed.User == nil
+	}
+	if parsed.Host != "" || path.IsAbs(parsed.Path) || strings.Contains(parsed.Path, "\\") {
+		return false
+	}
+	if parsed.Path == "" {
+		return true
+	}
+	name := path.Clean(path.Join(path.Dir(relative), parsed.Path))
+	if name == ".." || strings.HasPrefix(name, "../") {
+		return false
+	}
+	return repositoryfile.ValidateRegularFile(root, filepath.FromSlash(name)) == nil || repositoryfile.ValidateDirectory(root, filepath.FromSlash(name)) == nil
+}
+
 func checkLinks(root string, file parsedFile, group *ast.CommentGroup, report *Report) {
 	text := group.Text()
 	for _, match := range linkPattern.FindAllStringSubmatch(text, maximumFindings+1) {
@@ -391,24 +417,7 @@ func checkLinks(root string, file parsedFile, group *ast.CommentGroup, report *R
 		if target == "" {
 			target = match[2]
 		}
-		parsed, err := url.Parse(target)
-		valid := err == nil
-		if valid && parsed.Scheme != "" {
-			valid = (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != "" && parsed.User == nil
-			if parsed.Scheme == "mailto" {
-				valid = parsed.Opaque != ""
-			}
-		} else if valid {
-			valid = parsed.Host == "" && !path.IsAbs(parsed.Path) && !strings.Contains(parsed.Path, "\\")
-			if valid && parsed.Path != "" {
-				name := path.Clean(path.Join(path.Dir(file.relative), parsed.Path))
-				valid = name != ".." && !strings.HasPrefix(name, "../")
-				if valid {
-					valid = repositoryfile.ValidateRegularFile(root, filepath.FromSlash(name)) == nil || repositoryfile.ValidateDirectory(root, filepath.FromSlash(name)) == nil
-				}
-			}
-		}
-		if !valid {
+		if !validCommentLink(root, file.relative, target) {
 			addFinding(report, file, group.Pos(), "comment-link", "error", "comment link is malformed, unsupported, missing, unsafe, or outside the repository")
 		}
 	}

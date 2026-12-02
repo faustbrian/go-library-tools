@@ -78,7 +78,8 @@ are rejected before execution,
 and inline `gitleaks:allow` directives are ignored by both scans. Source-level
 native gosec suppressions must name exact rules and include a reason, while
 `nolint:gosec` explanations must appear on the same comment line. A consumer
-cannot silently widen the shared policy. NilAway remains advisory.
+cannot silently widen the shared policy. NilAway runs as a blocking part of
+the [lint floor](verification.md#lint-floor).
 Owned Gosec execution clears `GOSEC_AI_PROVIDER`, `GOSEC_AI_API_KEY` and
 `GOSEC_AI_BASE_URL` in its child environment so inherited optional AI settings
 cannot activate a client or source autofix. Other child environment inputs,

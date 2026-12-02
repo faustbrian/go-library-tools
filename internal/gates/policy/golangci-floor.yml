@@ -1,0 +1,65 @@
+# Canonical Golib static-analysis floor. golib embeds this file and runs it
+# for every non-fixture module in addition to the module's own .golangci.yml,
+# so modules cannot weaken or drift from it. It contains the Mono fleet floor
+# (tools/go/golangci.yml in shipitfi/mono), strict exhaustive and NilAway.
+# The NilAway include-pkgs placeholder is replaced with the checked module's
+# import path so NilAway reports only that module's packages.
+version: "2"
+
+run:
+  timeout: 10m
+  tests: true
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - contextcheck
+    - errcheck
+    - errorlint
+    - exhaustive
+    - gosec
+    - govet
+    - ineffassign
+    - nilaway
+    - noctx
+    - nolintlint
+    - staticcheck
+    - unused
+  settings:
+    exhaustive:
+      check:
+        - switch
+        - map
+      default-signifies-exhaustive: false
+    nolintlint:
+      # A suppression must name its linters and say why, so a bare //nolint
+      # cannot silence the floor.
+      require-specific: true
+      require-explanation: true
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+        - shadow
+    custom:
+      nilaway:
+        type: module
+        description: Report possible nil dereferences in the checked module.
+        settings:
+          include-pkgs: "__GOLIB_MODULE_PATH__"
+  exclusions:
+    generated: strict
+    presets:
+      - common-false-positives
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters:
+          - bodyclose
+          - errcheck
+          - gosec
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

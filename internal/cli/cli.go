@@ -594,14 +594,15 @@ func cohesionAggregateArguments(args []string) (string, string, string, error) {
 		return "", "", "", errors.New("invalid cohesion aggregate arguments")
 	}
 	values := map[string]string{}
-	for index := 1; index < len(args); index += 2 {
-		if (args[index] != "--inputs" && args[index] != "--output") || args[index+1] == "" {
+	for pair := range slices.Chunk(args[1:], 2) {
+		flag, value := pair[0], pair[len(pair)-1]
+		if (flag != "--inputs" && flag != "--output") || value == "" {
 			return "", "", "", errors.New("invalid cohesion aggregate arguments")
 		}
-		if _, exists := values[args[index]]; exists {
+		if _, exists := values[flag]; exists {
 			return "", "", "", errors.New("duplicate cohesion aggregate argument")
 		}
-		values[args[index]] = args[index+1]
+		values[flag] = value
 	}
 	return args[0], values["--inputs"], values["--output"], nil
 }
@@ -786,8 +787,8 @@ func mutationImportArguments(args []string) (mutationImportOptions, error) {
 		return mutationImportOptions{}, errors.New("mutation import requires module, archive, and ledger paths")
 	}
 	values := make(map[string]string, 3)
-	for index := 0; index < len(args); index += 2 {
-		flag, value := args[index], args[index+1]
+	for pair := range slices.Chunk(args, 2) {
+		flag, value := pair[0], pair[len(pair)-1]
 		if value == "" || (flag != "--module" && flag != "--archive" && flag != "--ledger") {
 			return mutationImportOptions{}, errors.New("mutation import arguments are malformed")
 		}

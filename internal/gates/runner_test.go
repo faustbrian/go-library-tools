@@ -43,7 +43,8 @@ func TestCheckRunsStandardGatesInDeterministicOrder(t *testing.T) {
 		"go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run --allow-parallel-runners --timeout=10m ./...",
 		"go build -mod=mod -o <staticcheck> honnef.co/go/tools/cmd/staticcheck",
 		"<staticcheck> ./...",
-		"go run go.uber.org/nilaway/cmd/nilaway@v0.0.0-20260720194628-9fd1b8d7bac8 -include-pkgs=example ./...",
+		"go build -mod=mod -o <golangci-lint-floor> .",
+		"<golangci-lint-floor> run --config <generated-lint-floor-config> --allow-parallel-runners --timeout=10m ./...",
 	}
 	if !reflect.DeepEqual(executor.commands, want) {
 		t.Fatalf("commands = %#v, want %#v", executor.commands, want)
@@ -101,11 +102,13 @@ func TestLocalRunsBoundedPullRequestContract(t *testing.T) {
 		"go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run --allow-parallel-runners --timeout=10m ./...",
 		"go build -mod=mod -o <staticcheck> honnef.co/go/tools/cmd/staticcheck",
 		"<staticcheck> ./...",
+		"go build -mod=mod -o <golangci-lint-floor> .",
+		"<golangci-lint-floor> run --config <generated-lint-floor-config> --allow-parallel-runners --timeout=10m ./...",
 	}
 	if !reflect.DeepEqual(executor.commands, want) {
 		t.Fatalf("commands = %#v, want %#v", executor.commands, want)
 	}
-	for _, gate := range []string{"format-check", "tidy-check", "safety", "vet", "test", "lint", "staticcheck", "docs-local"} {
+	for _, gate := range []string{"format-check", "tidy-check", "safety", "vet", "test", "lint", "staticcheck", "lint-floor", "docs-local"} {
 		if !strings.Contains(output.String(), "[.] "+gate+"\n") {
 			t.Errorf("output does not include gate %q: %s", gate, output.String())
 		}
@@ -680,16 +683,136 @@ func TestCheckDoesNotWidenLicenseIgnoreBeyondRepositoryOwnership(t *testing.T) {
 	}
 }
 
-func TestCheckTreatsNilAwayAsAdvisory(t *testing.T) {
-	executor := &recordingExecutor{failureAt: 6, failure: errors.New("finding"), task: t.TempDir()}
+func TestLintFloorFindingsBlockCheckAndLocal(t *testing.T) {
+	for _, local := range []bool{false, true} {
+		t.Run(map[bool]string{false: "check", true: "local"}[local], func(t *testing.T) {
+			executor := &floorFailingExecutor{task: t.TempDir()}
+			var output bytes.Buffer
+			runner := gates.Runner{Root: fixture(t), Catalog: inventory.Inventory{Modules: []inventory.Module{{
+				Directory: ".", ModulePath: "example.com/target", Gates: map[string]bool{"lint": true},
+			}}}, Executor: executor, Output: &output}
+			var err error
+			if local {
+				err = runner.Local(context.Background(), []string{"."})
+			} else {
+				err = runner.Check(context.Background(), []string{"."})
+			}
+			if err == nil || !strings.Contains(err.Error(), ". lint-floor: findings: nil flow") {
+				t.Fatalf("error = %v, want blocking lint-floor failure", err)
+			}
+			if !strings.Contains(output.String(), "[.] lint-floor\n[.] lint-floor findings\n") || strings.Contains(output.String(), "advisory") {
+				t.Fatalf("output = %q", output.String())
+			}
+			if !strings.Contains(executor.lintFloorConfig, `include-pkgs: "example.com/target"`) {
+				t.Fatalf("floor configuration was not scoped to the module: %s", executor.lintFloorConfig)
+			}
+		})
+	}
+}
+
+func TestLintFloorRunsAfterEveryModuleAndReportsEachResult(t *testing.T) {
+	root := fixture(t)
+	write(t, filepath.Join(root, "nested", "go.mod"), "module example.com/nested\n\ngo 1.27.0\n")
+	write(t, filepath.Join(root, "nested", "nested.go"), "package nested\n")
+	executor := &floorFailingExecutor{task: t.TempDir(), failDirectory: root}
 	var output bytes.Buffer
-	runner := gates.Runner{Root: fixture(t), Catalog: inventory.Inventory{Modules: []inventory.Module{{Directory: ".", Gates: map[string]bool{"lint": true}}}}, Executor: executor, Output: &output}
+	runner := gates.Runner{Root: root, Catalog: inventory.Inventory{Modules: []inventory.Module{
+		{Directory: ".", ModulePath: "example.com/target", Gates: map[string]bool{"lint": true}},
+		{Directory: "nested", ModulePath: "example.com/nested", Gates: map[string]bool{"lint": true}},
+	}}, Executor: executor, Output: &output}
+	err := runner.Check(context.Background(), []string{".", "nested"})
+	if err == nil || !strings.Contains(err.Error(), ". lint-floor: findings: nil flow") || strings.Contains(err.Error(), "nested lint-floor") {
+		t.Fatalf("error = %v, want only the root module's floor findings", err)
+	}
+	log := output.String()
+	floor := strings.Index(log, "[.] lint-floor\n")
+	if floor < 0 || floor < strings.LastIndex(log, "[nested] staticcheck\n") {
+		t.Fatalf("floor did not run after every module's other gates:\n%s", log)
+	}
+	if !strings.Contains(log, "[.] lint-floor findings\n") || !strings.Contains(log, "[nested] lint-floor\n[nested] lint-floor passed\n") || strings.Contains(log, "[nested] lint-floor findings") {
+		t.Fatalf("floor results were not reported per module:\n%s", log)
+	}
+	builds := 0
+	for _, command := range executor.commands {
+		if strings.HasPrefix(command, "go build -mod=mod -o <golangci-lint-floor>") {
+			builds++
+		}
+	}
+	if builds != 1 {
+		t.Fatalf("floor tool built %d times, want once per pass", builds)
+	}
+}
+
+func TestLintFloorToolFailuresStopThePassWithoutReportingFindings(t *testing.T) {
+	for name, code := range map[string]int{"plugin failure": 3, "timeout": 4, "no go files": 5, "configuration rejected": 7} {
+		t.Run(name, func(t *testing.T) {
+			root := fixture(t)
+			write(t, filepath.Join(root, "nested", "go.mod"), "module example.com/nested\n\ngo 1.27.0\n")
+			write(t, filepath.Join(root, "nested", "nested.go"), "package nested\n")
+			executor := &floorFailingExecutor{task: t.TempDir(), failDirectory: root, code: code}
+			var output bytes.Buffer
+			runner := gates.Runner{Root: root, Catalog: inventory.Inventory{Modules: []inventory.Module{
+				{Directory: ".", ModulePath: "example.com/target", Gates: map[string]bool{"lint": true}},
+				{Directory: "nested", ModulePath: "example.com/nested", Gates: map[string]bool{"lint": true}},
+			}}, Executor: executor, Output: &output}
+			err := runner.Local(context.Background(), []string{".", "nested"})
+			if err == nil || !strings.Contains(err.Error(), ". lint-floor: tool failure: nil flow") || strings.Contains(err.Error(), "findings") {
+				t.Fatalf("error = %v, want a tool failure", err)
+			}
+			if !strings.Contains(output.String(), "[.] lint-floor failed\n") || strings.Contains(output.String(), "lint-floor findings") || strings.Contains(output.String(), "[nested] lint-floor\n") {
+				t.Fatalf("tool failure was reported as findings or did not stop the pass:\n%s", output.String())
+			}
+		})
+	}
+}
+
+func TestLintFloorFollowsLintGate(t *testing.T) {
+	executor := &recordingExecutor{task: t.TempDir()}
+	runner := gates.Runner{Root: fixture(t), Catalog: inventory.Inventory{Modules: []inventory.Module{{
+		Directory: ".", ModulePath: "example.com/target", Gates: map[string]bool{"lint": false},
+	}}}, Executor: executor, Output: io.Discard}
 	if err := runner.Check(context.Background(), []string{"."}); err != nil {
 		t.Fatalf("Check() error = %v", err)
 	}
-	if !strings.Contains(output.String(), "NilAway advisory") {
-		t.Fatalf("output = %q", output.String())
+	for _, command := range executor.commands {
+		if strings.Contains(command, "golangci-lint") {
+			t.Fatalf("disabled lint gate ran %q", command)
+		}
 	}
+}
+
+// floorFailingExecutor reports a finding only from the floor analysis, so the
+// test proves that floor findings, and not an earlier gate, stop the run.
+type floorFailingExecutor struct {
+	recordingExecutor
+	// failDirectory limits findings to one module; empty fails every module.
+	failDirectory string
+	// code is the floor exit status; zero means golangci-lint's issues status 1.
+	code int
+}
+
+func (executor *floorFailingExecutor) exitCode() int {
+	if executor.code == 0 {
+		return 1
+	}
+	return executor.code
+}
+
+type floorExit struct {
+	error
+	code int
+}
+
+func (exit floorExit) ExitCode() int { return exit.code }
+
+func (executor *floorFailingExecutor) Run(ctx context.Context, command gates.Command) error {
+	if err := executor.recordingExecutor.Run(ctx, command); err != nil {
+		return err
+	}
+	if filepath.Base(command.Name) == "golangci-lint-floor" && (executor.failDirectory == "" || command.Dir == executor.failDirectory) {
+		return floorExit{error: errors.New("nil flow"), code: executor.exitCode()}
+	}
+	return nil
 }
 
 func TestCheckStopsAtAnalyzerAndSecurityFailures(t *testing.T) {
@@ -905,6 +1028,7 @@ type recordingExecutor struct {
 	secretConfigPath   string
 	analysisConfig     string
 	analysisConfigPath string
+	lintFloorConfig    string
 	task               string
 }
 
@@ -917,8 +1041,21 @@ func (executor *recordingExecutor) Run(_ context.Context, command gates.Command)
 	arguments := slices.Clone(command.Args)
 	name := command.Name
 	switch filepath.Base(name) {
-	case "staticcheck", "gosec", "golib-analysis":
+	case "staticcheck", "gosec", "golib-analysis", "golangci-lint-floor":
 		name = "<" + filepath.Base(name) + ">"
+	}
+	if name == "<golangci-lint-floor>" {
+		for index, argument := range arguments {
+			if argument != "--config" || index+1 >= len(arguments) {
+				continue
+			}
+			content, err := os.ReadFile(arguments[index+1])
+			if err != nil {
+				return err
+			}
+			executor.lintFloorConfig = string(content)
+			arguments[index+1] = "<generated-lint-floor-config>"
+		}
 	}
 	if name == "go" && len(arguments) == 5 && arguments[0] == "build" {
 		arguments[3] = "<" + filepath.Base(arguments[3]) + ">"

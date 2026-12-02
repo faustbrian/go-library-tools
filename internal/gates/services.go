@@ -81,7 +81,7 @@ func (runner Runner) withModuleServices(ctx context.Context, module inventory.Mo
 	}
 	scoped.serviceIdentities = lease.Identities()
 	operationErr := operation(scoped)
-	cleanupContext, cancel := context.WithTimeout(context.Background(), serviceCleanupTimeout)
+	cleanupContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), serviceCleanupTimeout)
 	cleanupErr := lease.Close(cleanupContext)
 	cancel()
 	return errors.Join(operationErr, cleanupErr)

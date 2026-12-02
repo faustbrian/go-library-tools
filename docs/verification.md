@@ -198,3 +198,37 @@ listing without rerunning a campaign. A stale package checkpoint does not
 discard approved sibling checkpoints; that package alone proceeds through
 current mutation verification. Missing or ambiguous verifier identity fails
 closed.
+
+## Lint floor
+
+Every module whose `lint` gate is enabled also runs one canonical floor,
+embedded in `golib` at
+[`internal/gates/policy/golangci-floor.yml`](../internal/gates/policy/golangci-floor.yml).
+It contains the Mono fleet floor (bodyclose, contextcheck, errcheck, errorlint,
+gosec, govet with every analyzer except fieldalignment and shadow, ineffassign,
+noctx, nolintlint, staticcheck and unused), strict `exhaustive`
+(`default-signifies-exhaustive: false` for switches and maps) and NilAway.
+Findings fail both `golib check` and `golib check --local`. The floor runs
+once every other gate of every selected module has passed, for each
+lint-enabled module in turn, and ends each run with one `[module] lint-floor
+passed`, `findings` or `failed` line, so one module's findings do not hide
+another's. Only golangci-lint's issues exit status 1 counts as findings; a
+rejected configuration, plugin failure or timeout is a tool
+failure that stops the pass.
+
+The floor runs after, and independently of, the module's own
+`.golangci.yml`. golangci-lint v2 has no configuration inheritance, so a
+module configuration file cannot weaken the floor, and there is no per-module
+copy that can drift. Source code can still suppress one finding with a
+`//nolint` directive; the floor's nolintlint requires each directive to name
+its linters and give a reason, and reports unused directives, so a bare or
+unexplained `//nolint` is itself a floor finding. A module adopts or updates the floor by moving its pinned
+`tool_version` with `golib upgrade`. Fix findings in code; the floor has no
+baseline, new-issue filter or path exclusion, and its only exclusion is the
+Mono rule that skips bodyclose, errcheck and gosec in `_test.go` files.
+
+NilAway runs as the golangci-lint module plugin, scoped with `include-pkgs` to
+the checked module's import path. `golib` builds golangci-lint
+`v2.14.0` with NilAway `v0.0.0-20260918162853-acb8859b9031`, the pair the Mono
+applications pin, from a checksum-verified module graph in task-owned scratch
+instead of `golangci-lint custom`, which clones golangci-lint by mutable tag.

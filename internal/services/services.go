@@ -219,7 +219,7 @@ func (manager Manager) Start(ctx context.Context, services []string) (*Lease, er
 			}
 		}
 		if err := start(ctx, lease, service, identifier); err != nil {
-			cleanupContext, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+			cleanupContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
 			cleanupErr := lease.Close(cleanupContext)
 			cancel()
 			return nil, errors.Join(err, cleanupErr)

@@ -24,7 +24,7 @@ func compiledLicenseFixture(t *testing.T) (*debug.BuildInfo, fstest.MapFS) {
 		t.Fatal(err)
 	}
 	var manifest binaryLicenseManifest
-	if err := json.Unmarshal(corpus["licenses.json"].Data, &manifest); err != nil {
+	if err := json.Unmarshal(corpusFile(t, corpus, "licenses.json").Data, &manifest); err != nil {
 		t.Fatal(err)
 	}
 	info := &debug.BuildInfo{Path: manifest.BinaryPath, GoVersion: manifest.Runtime.Version, Settings: []debug.BuildSetting{{Key: "CGO_ENABLED", Value: "0"}}}
@@ -40,7 +40,7 @@ func TestBinaryLicensePayloadRetainsExactMaterialForCompiledGraphOnly(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(license, corpus["licenses/golib/LICENSE"].Data) {
+	if !bytes.Equal(license, corpusFile(t, corpus, "licenses/golib/LICENSE").Data) {
 		t.Fatal("product license bytes changed")
 	}
 	for name, file := range corpus {
@@ -139,7 +139,7 @@ func TestBinaryLicensePayloadRefusesMissingChangedAndAmbiguousMaterial(t *testin
 func changeLicenseManifest(t *testing.T, corpus fstest.MapFS, change func(*binaryLicenseManifest)) {
 	t.Helper()
 	var manifest binaryLicenseManifest
-	if err := json.Unmarshal(corpus["licenses.json"].Data, &manifest); err != nil {
+	if err := json.Unmarshal(corpusFile(t, corpus, "licenses.json").Data, &manifest); err != nil {
 		t.Fatal(err)
 	}
 	change(&manifest)
@@ -147,7 +147,7 @@ func changeLicenseManifest(t *testing.T, corpus fstest.MapFS, change func(*binar
 	if err != nil {
 		t.Fatal(err)
 	}
-	corpus["licenses.json"].Data = data
+	corpusFile(t, corpus, "licenses.json").Data = data
 }
 
 // FuzzVerifyBinaryArchiveRefusesHostileContentWithoutPanic caps untrusted
@@ -164,4 +164,14 @@ func FuzzVerifyBinaryArchiveRefusesHostileContentWithoutPanic(f *testing.F) {
 			t.Fatal("non-gzip content accepted")
 		}
 	})
+}
+
+// corpusFile returns one fixture file and fails the test if it is missing.
+func corpusFile(t *testing.T, corpus fstest.MapFS, name string) *fstest.MapFile {
+	t.Helper()
+	file, exists := corpus[name]
+	if !exists || file == nil {
+		t.Fatalf("license corpus lacks %s", name)
+	}
+	return file
 }

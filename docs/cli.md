@@ -183,8 +183,8 @@ Core commands:
   release checksum-set digest, reusable-workflow reference, and workflow input
   as one coordinated change. `plan` never writes files.
 
-Selection and output ordering are deterministic. Required gates fail closed;
-NilAway remains advisory and visible.
+Selection and output ordering are deterministic. Required gates fail closed,
+including the [lint floor](verification.md#lint-floor) and its NilAway findings.
 
 The process converts interrupts and termination requests into command-context
 cancellation. Long-running tools and service leases receive that context;

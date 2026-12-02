@@ -60,7 +60,6 @@ rules:
 const (
 	golangCILintVersion = "v2.14.0"
 	staticcheckVersion  = "v0.8.1"
-	nilAwayVersion      = "v0.0.0-20260720194628-9fd1b8d7bac8"
 	govulncheckVersion  = "v1.6.0"
 	gosecVersion        = "v2.29.0"
 	goAnalysisVersion   = "v1.0.0"
@@ -328,7 +327,7 @@ func (runner Runner) checkModules(ctx context.Context, output io.Writer, modules
 			return err
 		}
 	}
-	return nil
+	return runner.lintFloors(ctx, output, modules)
 }
 
 // Local runs the bounded repository-owned checks used for ordinary pull
@@ -359,7 +358,7 @@ func (runner Runner) Local(ctx context.Context, selection []string) error {
 			return err
 		}
 	}
-	return nil
+	return runner.lintFloors(ctx, output, modules)
 }
 
 // Coverage collects production-package coverage using each module's acceptance
@@ -531,18 +530,6 @@ func (runner Runner) checkModule(ctx context.Context, output io.Writer, module i
 			return runner.apiModule(ctx, output, module, false)
 		}); err != nil {
 			return err
-		}
-	}
-	if module.Gates["lint"] {
-		_, _ = fmt.Fprintf(output, "[%s] nilaway\n", module.Directory)
-		err := runner.Executor.Run(ctx, Command{
-			cacheClass: verifierCache,
-			Name:       "go", Dir: directory, Env: map[string]string{"GOWORK": "off"},
-			Args: []string{"run", "go.uber.org/nilaway/cmd/nilaway@" + nilAwayVersion,
-				"-include-pkgs=" + module.ModulePath, "./..."},
-		})
-		if err != nil {
-			_, _ = fmt.Fprintf(output, "[%s] NilAway advisory: %v\n", module.Directory, err)
 		}
 	}
 	for _, gate := range []string{"conformance", "interoperability", "benchmark"} {

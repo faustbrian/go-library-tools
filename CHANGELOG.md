@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- Run one canonical lint floor for every module with the `lint` gate, in
+  addition to its own `.golangci.yml`: the Mono fleet golangci-lint floor,
+  strict `exhaustive` and NilAway as a golangci-lint module plugin scoped to
+  the module. Each `//nolint` directive must name its linters and give a
+  reason. The floor runs after every other gate of every selected module and
+  reports `[module] lint-floor passed`, `findings` or `failed` per module;
+  only golangci-lint exit status 1 counts as findings. Findings now fail
+  `golib check` and `golib check --local`; NilAway is no longer advisory.
+  Modules adopt the floor by upgrading their pinned tool version. See
+  [Verification](docs/verification.md#lint-floor).
+- Record the lint floor result per module in parity rehearsal summaries
+  (schema version 2) instead of comparing legacy NilAway advisories, and
+  record the repository check status separately. Floor findings on pinned
+  pre-floor revisions no longer fail the rehearsal. Schema version 1 artifacts
+  cannot be reused.
+
 ### Added
 
 - Add the weekly `dependencies.yml` workflow, which replaces Dependabot in the

@@ -105,7 +105,29 @@ tool-build flags and dependencies never alter application manifests. Build
 diagnostics are bounded and private. Gosec finding and loading classifications
 require a completed typed exit status and a validated bounded report, not
 Go-wrapper stderr text. Empty Go-selected source fails before scanner execution.
-Build and analysis failures remain mandatory; NilAway remains advisory.
+Build and analysis failures remain mandatory.
+
+The shared run also executes the [lint floor](verification.md#lint-floor),
+which copied legacy tooling never had. `golib check` runs the floor for every
+lint-enabled module only after every other gate of every selected module
+passed. Every floor run ends with one `[module] lint-floor passed`, `findings`
+or `failed` line; only golangci-lint's issues exit status 1 is findings, and
+any other floor failure is `failed` and stops the pass. A source build of golib
+skips the tool-version pin check and always runs the current floor, so the
+pinned pre-floor representative revisions can report findings.
+
+The shared summary records each module's floor result as `passed`,
+`findings`, `failed` or `not-run`, and derives `gates_status` from the
+`golib check --all` status alone: a failed check counts as passing only when
+every lint-enabled module reported `passed` or `findings` and at least one
+reported `findings`. `golib repository check` has its own status file and
+`repository_check_status` field, which is never reset. The shared check step
+defers its job result to the summary. Comparison requires a passing
+repository check, a passing `gates_status` and a floor result for every
+lint-enabled module, but does not compare findings. Copied legacy tooling's
+advisory NilAway output is no longer compared. Summaries now use schema
+version 2, so artifacts from runs before this change (schema version 1)
+cannot be reused through `compatibility_source_run_id`.
 
 Other pinned analyzers retain their existing invocation when real patched-Go
 loading controls establish compatibility; an older declared importer alone

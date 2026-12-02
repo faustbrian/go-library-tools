@@ -2225,7 +2225,7 @@ func TestNestedDocumentationRunsExamplesWithoutRepositoryChecks(t *testing.T) {
 	failure := errors.New("injected example failure")
 	runner.Policy.Operations = nil
 	runner.Executor = workspaceExecutor{directory: t.TempDir(), run: func(context.Context, Command) error { return failure }}
-	if err := runner.checkDocumentation(context.Background(), moduleRoot, module); !errors.Is(err, failure) ||
+	if err := runner.checkDocumentation(context.Background(), moduleRoot, module); err == nil || !errors.Is(err, failure) ||
 		!strings.Contains(err.Error(), "check documentation examples") {
 		t.Fatalf("checkDocumentation(failure) error = %v", err)
 	}

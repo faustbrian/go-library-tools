@@ -23,13 +23,18 @@ while IFS= read -r repository; do
           end
         );
       length == 2 and
-      .[0].schema_version == 1 and
-      .[1].schema_version == 1 and
+      .[0].schema_version == 2 and
+      .[1].schema_version == 2 and
       .[0].mode == "legacy" and
       .[1].mode == "shared" and
       .[0].content_digest == .[1].content_digest and
       .[0].check_status == 0 and
-      .[1].check_status == 0 and
+      .[0].repository_check_status == null and
+      .[1].repository_check_status == 0 and
+      .[1].gates_status == 0 and
+      .[0].lint_floor == [] and
+      ([.[1].lint_floor[] | split("\t") | select(length == 2 and (.[1] == "passed" or .[1] == "findings")) | .[0]]) ==
+        ([.[1].effective_gates[] | split("\t") | select(.[1] == "lint") | .[0]]) and
       .[0].service_cleanup_status == 0 and
       .[1].service_cleanup_status == 0 and
       .[0].selected_modules == .[1].selected_modules and
@@ -46,7 +51,6 @@ while IFS= read -r repository; do
       ($legacy_mutation | keys) == ($shared_mutation | keys) and
       all($legacy_mutation | to_entries[];
         $shared_mutation[.key] >= .value) and
-      .[0].nilaway_advisories == .[1].nilaway_advisories and
       .[0].release_decision == .[1].release_decision
     ' "${legacy}" "${shared}" >/dev/null
     printf '%s: compatible\n' "${repository}"
