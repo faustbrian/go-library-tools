@@ -41,7 +41,7 @@ func TestHistoricalPackageProofPreservesDirectoryReadRefusal(t *testing.T) {
 	}
 
 	err = legacyPackagePathsUnchanged(root, ".", "ordinary", "example", source)
-	if !errors.Is(err, ErrInputChanged) || !errors.Is(err, os.ErrPermission) {
+	if err == nil || !errors.Is(err, ErrInputChanged) || !errors.Is(err, os.ErrPermission) {
 		t.Fatal("historical proof must refuse unreadable source and preserve its permission cause")
 	}
 	if !strings.HasPrefix(err.Error(), ErrInputChanged.Error()+": inspect historical package source: ") {
