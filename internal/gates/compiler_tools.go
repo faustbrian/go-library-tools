@@ -15,6 +15,11 @@ type compilerTool struct {
 	module  string
 	version string
 	command string
+	// plugin optionally adds one pinned "module version" requirement whose
+	// package registers itself through pluginImport in a generated main package.
+	// command must then be the generated package ".".
+	plugin       string
+	pluginImport string
 }
 
 var staticcheckCompilerTool = compilerTool{
@@ -61,9 +66,18 @@ func (runner Runner) withCompilerTool(ctx context.Context, tool compilerTool, an
 			result = errors.Join(result, fmt.Errorf("compiler tool cleanup: %w", err))
 		}
 	}()
-	manifest := "module golib.invalid/" + tool.name + "-build\n\ngo 1.27.0\n\nrequire (\n " + tool.module + " " + tool.version + "\n golang.org/x/tools v0.50.0\n)\n"
+	requirements := " " + tool.module + " " + tool.version + "\n"
+	if tool.plugin != "" {
+		requirements += " " + tool.plugin + "\n"
+	}
+	manifest := "module golib.invalid/" + tool.name + "-build\n\ngo 1.27.0\n\nrequire (\n" + requirements + " golang.org/x/tools v0.50.0\n)\n"
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte(manifest), 0o600); err != nil {
 		return fmt.Errorf("prepare compiler tool: %w", err)
+	}
+	if tool.pluginImport != "" {
+		if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(pluginMain(tool)), 0o600); err != nil {
+			return fmt.Errorf("prepare compiler tool: %w", err)
+		}
 	}
 	binary := filepath.Join(root, tool.name)
 	// Build diagnostics are untrusted too. Never expose downloaded source or

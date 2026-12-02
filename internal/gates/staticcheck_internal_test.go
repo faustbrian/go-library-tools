@@ -32,6 +32,9 @@ func TestStaticcheckUsesIsolatedBuildForBothGateContracts(t *testing.T) {
 					if slices.Contains(command.Args, "honnef.co/go/tools/cmd/staticcheck@v0.8.1") {
 						return errors.New("stock importer cannot decode export version 5")
 					}
+					if len(command.Args) > 0 && command.Args[0] == "build" && strings.HasPrefix(filepath.Base(command.Dir), lintFloorCompilerTool.name+"-") {
+						return nil
+					}
 					if len(command.Args) > 0 && command.Args[0] == "build" {
 						build = command.Dir
 						if !strings.HasPrefix(build, task+string(filepath.Separator)) || command.Env["GOWORK"] != "off" || command.Env["GOFLAGS"] != "" {

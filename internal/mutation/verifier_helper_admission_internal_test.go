@@ -30,7 +30,7 @@ func TestHistoricalPackageProofRejectsOrdinaryAdmissionFailures(t *testing.T) {
 				t.Fatal(err)
 			}
 			err := legacyPackagePathsUnchanged(root, ".", ".", "example", strings.Repeat("a", 64))
-			if !errors.Is(err, ErrInputChanged) || !strings.Contains(err.Error(), test.want) {
+			if err == nil || !errors.Is(err, ErrInputChanged) || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("package proof unexpectedly admitted invalid source: %v", err)
 			}
 			if test.cause != nil && !errors.Is(err, test.cause) {
@@ -50,7 +50,7 @@ func TestHistoricalPackageProofRejectsOrdinaryAdmissionFailures(t *testing.T) {
 			t.Fatal(err)
 		}
 		err := legacyPackagePathsUnchanged(root, ".", ".", "example", strings.Repeat("a", 64))
-		if !errors.Is(err, ErrInputChanged) || !strings.Contains(err.Error(), "no provable production files") {
+		if err == nil || !errors.Is(err, ErrInputChanged) || !strings.Contains(err.Error(), "no provable production files") {
 			t.Fatalf("test-only source admitted: %v", err)
 		}
 	})
@@ -73,7 +73,7 @@ func TestHistoricalPackageProofRejectsWrongExpectedDigestAfterValidControl(t *te
 		first = "1"
 	}
 	err = legacyPackagePathsUnchanged(root, ".", ".", "example", first+digest[1:])
-	if !errors.Is(err, ErrInputChanged) || !strings.Contains(err.Error(), "declaration proof does not match mutation source") {
+	if err == nil || !errors.Is(err, ErrInputChanged) || !strings.Contains(err.Error(), "declaration proof does not match mutation source") {
 		t.Fatalf("wrong expected digest admitted: %v", err)
 	}
 }

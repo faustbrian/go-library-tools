@@ -154,7 +154,7 @@ func TestMigrationAlternativeSelectionContinuesPastEmptyAndDuplicate(t *testing.
 		}
 	}
 	err := ledger.approveCandidates(checkpoint, current, []string{"bad", approved}, verifier)
-	if !errors.Is(err, ErrUnapproved) || err.Error() != "unapproved mutation evidence migration: requested identity is malformed" {
+	if err == nil || !errors.Is(err, ErrUnapproved) || err.Error() != "unapproved mutation evidence migration: requested identity is malformed" {
 		t.Fatalf("malformed alternative before approved identity = %v; want categorical upfront refusal", err)
 	}
 }

@@ -76,8 +76,8 @@ func TestArchitectureScopeStrictAdmissionAndLegacyCompatibility(t *testing.T) {
 		}
 	}
 	selected, err := inventory.Review(".", ".", strings.Repeat("a", 64), GremlinsVersion, LegacyVerifierDigest(), "amd64")
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || selected == nil {
+		t.Fatalf("Review() = %v, %v", selected, err)
 	}
 	selected.Mutations[0].Goarchs[0] = "386"
 	if inventory.Packages[0].Mutations[0].Goarchs[0] != "amd64" {

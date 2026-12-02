@@ -77,17 +77,17 @@ func TestProjectSchemaV3InventoryOwnsDocumentAdmission(t *testing.T) {
 
 func TestValidateSchemaV3ManifestOwnsParserAndSchemaErrors(t *testing.T) {
 	err := validateSchemaV3Manifest([]byte(`{`))
-	if !errors.Is(err, io.ErrUnexpectedEOF) || !strings.HasPrefix(err.Error(), "load module manifest: ") {
+	if err == nil || !errors.Is(err, io.ErrUnexpectedEOF) || !strings.HasPrefix(err.Error(), "load module manifest: ") {
 		t.Fatalf("incomplete parser input = %v", err)
 	}
 	err = validateSchemaV3Manifest([]byte(`!`))
 	var syntax *json.SyntaxError
-	if !errors.As(err, &syntax) || !strings.HasPrefix(err.Error(), "load module manifest: ") {
+	if err == nil || !errors.As(err, &syntax) || !strings.HasPrefix(err.Error(), "load module manifest: ") {
 		t.Fatalf("parser error = %v", err)
 	}
 	err = validateSchemaV3Manifest([]byte(`{}`))
 	var validation *jsonschema.ValidationError
-	if !errors.As(err, &validation) || !strings.HasPrefix(err.Error(), "load module manifest: schema v3: ") {
+	if err == nil || !errors.As(err, &validation) || !strings.HasPrefix(err.Error(), "load module manifest: schema v3: ") {
 		t.Fatalf("schema error = %v", err)
 	}
 }

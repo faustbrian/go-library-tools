@@ -35,11 +35,18 @@ func openContext(ctx context.Context, path string, maximum int64, stat func(stri
 	if err != nil {
 		return nil, fmt.Errorf("inspect %s: %w", path, err)
 	}
-	return openAdmitted(ctx, path, maximum, expected, open)
+	opened, err := openAdmitted(ctx.Err, path, maximum, expected, open)
+	if err != nil {
+		return nil, err
+	}
+	return &contextFile{file: opened, ctx: ctx}, nil
 }
 
-func openAdmitted(ctx context.Context, path string, maximum int64, expected os.FileInfo, open func(string) (file, error)) (file, error) {
-	if err := ctx.Err(); err != nil {
+// openAdmitted opens one admitted regular file and verifies its identity.
+// checkpoint reports cancellation between filesystem steps; callers without a
+// cancellable operation pass a checkpoint that never fails.
+func openAdmitted(checkpoint func() error, path string, maximum int64, expected os.FileInfo, open func(string) (file, error)) (file, error) {
+	if err := checkpoint(); err != nil {
 		return nil, err
 	}
 	if expected == nil {
@@ -67,7 +74,7 @@ func openAdmitted(ctx context.Context, path string, maximum int64, expected os.F
 			_ = openedFile.Close()
 		}
 	}()
-	if err := ctx.Err(); err != nil {
+	if err := checkpoint(); err != nil {
 		return nil, err
 	}
 	opened, err := openedFile.Stat()
@@ -83,11 +90,11 @@ func openAdmitted(ctx context.Context, path string, maximum int64, expected os.F
 	if opened.Size() > maximum {
 		return nil, fmt.Errorf("%w: %s", ErrTooLarge, path)
 	}
-	if err := ctx.Err(); err != nil {
+	if err := checkpoint(); err != nil {
 		return nil, err
 	}
 	success = true
-	return &contextFile{file: openedFile, ctx: ctx}, nil
+	return openedFile, nil
 }
 
 type contextFile struct {

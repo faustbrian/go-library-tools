@@ -14,5 +14,5 @@ generated fixture credentials are redacted. Do not run broad Docker cleanup.
 Confirm the pinned image is available, the runtime supports dynamic loopback
 ports, and no task-owned resource remains.
 
-Missing tools and required fixtures are failures, not skips. NilAway is the
-only advisory analyzer.
+Missing tools and required fixtures are failures, not skips. No analyzer is
+advisory: NilAway findings fail the [lint floor](verification.md#lint-floor).

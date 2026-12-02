@@ -45,8 +45,8 @@ metadata, or possession of an administrative API object.
 | A scanner result is mistaken for a release decision | release boundary | an owner records a per-revision verdict and residual risks; automated scans never replace review |
 | Dependency, action, release-key, or maintainer compromise | module, CI, and publication control planes | minimum permissions, immutable pins and checksums, independent review, provenance, scoped releases, and revocation/advisory procedures |
 
-NilAway remains warning-only because it is an advisory correctness signal, not
-a promoted security control. Race, fuzz, mutation, performance, conformance,
+NilAway blocks as part of the lint floor because it is a correctness control
+against nil dereferences; it is not a promoted security control. Race, fuzz, mutation, performance, conformance,
 and aggregate fleet checks remain risk-selected under proportional assurance.
 
 Security-sensitive repositories refine this shared model with their concrete

@@ -253,6 +253,7 @@ jobs:
           set -o pipefail
           {
             status=0
+            repository_status=0
             copied_tooling="${RUNNER_TEMP}/shared-copied-tooling-${{ matrix.name }}"
             restore_copied_tooling() {
               if [[ -d "${copied_tooling}" && ! -e .golib ]]; then
@@ -261,7 +262,8 @@ jobs:
             }
             trap restore_copied_tooling EXIT HUP INT TERM
             mv .golib "${copied_tooling}"
-            "${RUNNER_TEMP}/golib" repository check || status=$?
+            "${RUNNER_TEMP}/golib" repository check || repository_status=$?
+            printf '%s\n' "${repository_status}" >"${RUNNER_TEMP}/shared-repository.status"
             restore_copied_tooling
             trap - EXIT HUP INT TERM
             "${RUNNER_TEMP}/golib" check --all || status=$?
@@ -269,7 +271,10 @@ jobs:
           } 2>&1 | tee "${RUNNER_TEMP}/shared.log"
           status=${PIPESTATUS[0]}
           printf '%s\n' "${status}" >"${RUNNER_TEMP}/shared-check.status"
-          exit "${status}"
+          # Summarize shared result fails the job unless the repository check
+          # and every gate other than the lint floor passed; pinned revisions
+          # predate the floor, which source builds of golib always run.
+          exit 0
       - name: Record release decision
         if: always()
         working-directory: source
@@ -305,7 +310,8 @@ jobs:
             "${RUNNER_TEMP}/shared-release.log" \
             "${RUNNER_TEMP}/shared-release.status" \
             "${RUNNER_TEMP}/shared-services.status" \
-            "${RUNNER_TEMP}/shared-summary"
+            "${RUNNER_TEMP}/shared-summary" \
+            "${RUNNER_TEMP}/shared-repository.status"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:

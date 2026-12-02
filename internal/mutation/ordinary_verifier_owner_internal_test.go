@@ -47,7 +47,7 @@ func TestOrdinaryVerifierOwnerBindsEveryDirectProductionFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = legacyPackagePathsUnchanged(root, "nested", "adapters/wire", "example/v2", expected)
-	if !errors.Is(err, ErrInputChanged) || !strings.Contains(err.Error(), "declaration proof does not match mutation source") {
+	if err == nil || !errors.Is(err, ErrInputChanged) || !strings.Contains(err.Error(), "declaration proof does not match mutation source") {
 		t.Fatalf("changed direct production bytes admitted: %v", err)
 	}
 }
@@ -66,7 +66,7 @@ func TestOrdinaryVerifierOwnerRejectsAliasDespiteMatchingSourceIdentity(t *testi
 		t.Fatal(err)
 	}
 	err = legacyPackagePathsUnchanged(root, ".", "adapters/wire", "example/v2", digest)
-	if !errors.Is(err, ErrInputChanged) || !strings.Contains(err.Error(), "historical verifier selected a different package") {
+	if err == nil || !errors.Is(err, ErrInputChanged) || !strings.Contains(err.Error(), "historical verifier selected a different package") {
 		t.Fatalf("matching digest bypassed direct package-path compatibility: %v", err)
 	}
 }

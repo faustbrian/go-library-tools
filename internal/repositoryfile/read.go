@@ -7,7 +7,6 @@
 package repositoryfile
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -92,6 +91,9 @@ func (operatingSystem) Open(name string) (file, error) {
 	return os.Open(name)
 }
 
+// noCancellation is the checkpoint for Read, which has no caller context.
+func noCancellation() error { return nil }
+
 func read(root, relative string, maximum int64, files fileSystem) ([]byte, error) {
 	if maximum < 0 || maximum == math.MaxInt64 {
 		return nil, ErrTooLarge
@@ -100,7 +102,7 @@ func read(root, relative string, maximum int64, files fileSystem) ([]byte, error
 	if err != nil {
 		return nil, err
 	}
-	file, err := openAdmitted(context.Background(), relative, maximum, expected, func(string) (file, error) { return files.Open(current) })
+	file, err := openAdmitted(noCancellation, relative, maximum, expected, func(string) (file, error) { return files.Open(current) })
 	if err != nil {
 		return nil, err
 	}
