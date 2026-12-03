@@ -1,7 +1,8 @@
 # Canonical Golib static-analysis floor. golib embeds this file and runs it
 # for every non-fixture module in addition to the module's own .golangci.yml,
 # so modules cannot weaken or drift from it. It contains the Mono fleet floor
-# (tools/go/golangci.yml in shipitfi/mono), strict exhaustive and NilAway.
+# (tools/go/golangci.yml in shipitfi/mono), strict exhaustive, strict
+# gochecksumtype and NilAway.
 # The NilAway include-pkgs placeholder is replaced with the checked module's
 # import path so NilAway reports only that module's packages.
 version: "2"
@@ -18,6 +19,7 @@ linters:
     - errcheck
     - errorlint
     - exhaustive
+    - gochecksumtype
     - gosec
     - govet
     - ineffassign
@@ -31,6 +33,10 @@ linters:
       check:
         - switch
         - map
+      default-signifies-exhaustive: false
+    gochecksumtype:
+      # A type switch over a //sumtype:decl sealed interface must name every
+      # variant; a default branch does not count, so a new variant fails lint.
       default-signifies-exhaustive: false
     nolintlint:
       # A suppression must name its linters and say why, so a bare //nolint
