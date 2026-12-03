@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- Add strict `gochecksumtype` to the lint floor: a type switch over an
+  interface declared with `//sumtype:decl` must name every variant, and a
+  `default` branch does not count. Modules without `//sumtype:decl`
+  declarations get no new findings. See
+  [Verification](docs/verification.md#lint-floor).
+
 ## 2.7.0 - 2026-12-02
 
 Recorded as a prepared release candidate on this date; public availability

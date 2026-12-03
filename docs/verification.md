@@ -207,7 +207,9 @@ embedded in `golib` at
 It contains the Mono fleet floor (bodyclose, contextcheck, errcheck, errorlint,
 gosec, govet with every analyzer except fieldalignment and shadow, ineffassign,
 noctx, nolintlint, staticcheck and unused), strict `exhaustive`
-(`default-signifies-exhaustive: false` for switches and maps) and NilAway.
+(`default-signifies-exhaustive: false` for switches and maps), strict
+`gochecksumtype` (a type switch over a `//sumtype:decl` sealed interface must
+name every variant; a `default` branch does not count) and NilAway.
 Findings fail both `golib check` and `golib check --local`. The floor runs
 once every other gate of every selected module has passed, for each
 lint-enabled module in turn, and ends each run with one `[module] lint-floor

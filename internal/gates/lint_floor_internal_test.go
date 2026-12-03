@@ -31,6 +31,9 @@ type lintFloorDocument struct {
 				Check                      []string `yaml:"check"`
 				DefaultSignifiesExhaustive *bool    `yaml:"default-signifies-exhaustive"`
 			} `yaml:"exhaustive"`
+			Gochecksumtype struct {
+				DefaultSignifiesExhaustive *bool `yaml:"default-signifies-exhaustive"`
+			} `yaml:"gochecksumtype"`
 			Nolintlint struct {
 				RequireSpecific    bool `yaml:"require-specific"`
 				RequireExplanation bool `yaml:"require-explanation"`
@@ -78,14 +81,14 @@ func decodeLintFloor(t *testing.T, modulePath string) lintFloorDocument {
 	return document
 }
 
-func TestLintFloorContainsMonoFloorStrictExhaustiveAndNilAway(t *testing.T) {
+func TestLintFloorContainsMonoFloorStrictExhaustiveSumTypesAndNilAway(t *testing.T) {
 	document := decodeLintFloor(t, "github.com/faustbrian/go-clock")
 	if document.Version != "2" || document.Linters.Default != "none" || len(document.Linters.Disable) != 0 {
 		t.Fatalf("floor must be an explicit v2 linter list: %+v", document.Linters)
 	}
 	// The Mono fleet floor in shipitfi/mono tools/go/golangci.yml.
 	mono := []string{"bodyclose", "contextcheck", "errcheck", "errorlint", "gosec", "govet", "ineffassign", "noctx", "nolintlint", "staticcheck", "unused"}
-	for _, linter := range append(mono, "exhaustive", "nilaway") {
+	for _, linter := range append(mono, "exhaustive", "gochecksumtype", "nilaway") {
 		if !slices.Contains(document.Linters.Enable, linter) {
 			t.Errorf("floor does not enable %s", linter)
 		}
@@ -93,6 +96,9 @@ func TestLintFloorContainsMonoFloorStrictExhaustiveAndNilAway(t *testing.T) {
 	exhaustive := document.Linters.Settings.Exhaustive
 	if exhaustive.DefaultSignifiesExhaustive == nil || *exhaustive.DefaultSignifiesExhaustive || !slices.Equal(exhaustive.Check, []string{"switch", "map"}) {
 		t.Errorf("exhaustive is not strict: %+v", exhaustive)
+	}
+	if sumType := document.Linters.Settings.Gochecksumtype; sumType.DefaultSignifiesExhaustive == nil || *sumType.DefaultSignifiesExhaustive {
+		t.Errorf("gochecksumtype is not strict: %+v", sumType)
 	}
 	govet := document.Linters.Settings.Govet
 	if !govet.EnableAll || !slices.Equal(govet.Disable, []string{"fieldalignment", "shadow"}) {
@@ -238,6 +244,10 @@ func TestLintFloorRepositoryIntegration(t *testing.T) {
 	}
 }
 
+// sumTypeFixture declares a sealed interface with two variants and uses the
+// shared header's find, so only the switch under test can report findings.
+const sumTypeFixture = "\n// Value uses find.\nfunc Value() int {\n\tif found := find(true); found != nil {\n\t\treturn found.v\n\t}\n\treturn 0\n}\n\n// Shape is a sealed interface.\n//\n//sumtype:decl\ntype Shape interface{ isShape() }\n\n// Circle is a shape.\ntype Circle struct{ R int }\n\n// Square is a shape.\ntype Square struct{ S int }\n\nfunc (Circle) isShape() {}\nfunc (Square) isShape() {}\n"
+
 // Real floor runs over small modules prove how //nolint directives interact
 // with the NilAway plugin. They download and build the pinned floor tool, so
 // they are opt-in.
@@ -256,6 +266,13 @@ func TestLintFloorNolintDirectivesIntegration(t *testing.T) {
 		"nilaway directive without a reason fails": {
 			source: "\n// Value suppresses a real finding without a reason.\nfunc Value() int {\n\treturn find(false).v //nolint:nilaway\n}\n",
 			want:   "directive `//nolint:nilaway` should provide explanation",
+		},
+		"sealed-interface switch naming every variant passes": {
+			source: sumTypeFixture + "\n// Area measures a shape.\nfunc Area(shape Shape) int {\n\tswitch shape := shape.(type) {\n\tcase Circle:\n\t\treturn 3 * shape.R * shape.R\n\tcase Square:\n\t\treturn shape.S * shape.S\n\t}\n\treturn 0\n}\n",
+		},
+		"sealed-interface switch missing a variant behind a default fails": {
+			source: sumTypeFixture + "\n// Area measures a shape.\nfunc Area(shape Shape) int {\n\tswitch shape := shape.(type) {\n\tcase Circle:\n\t\treturn 3 * shape.R * shape.R\n\tdefault:\n\t\treturn 0\n\t}\n}\n",
+			want:   "missing cases for Square (gochecksumtype)",
 		},
 		"unused errcheck directive fails": {
 			source: "\n// Value has nothing for errcheck to suppress.\nfunc Value() error {\n\treturn os.Remove(\"y\") //nolint:errcheck // fixture: nothing to suppress\n}\n",
@@ -284,7 +301,7 @@ func TestLintFloorNolintDirectivesIntegration(t *testing.T) {
 			err = Runner{Root: root, Executor: executor}.lintFloors(t.Context(), &output, []inventory.Module{module})
 			if test.want == "" {
 				if err != nil || !strings.Contains(output.String(), "[.] lint-floor passed") {
-					t.Fatalf("floor rejected a reasoned NilAway directive: %v\n%s", err, analysis.String())
+					t.Fatalf("floor rejected a passing fixture: %v\n%s", err, analysis.String())
 				}
 				return
 			}
