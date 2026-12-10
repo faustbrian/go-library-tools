@@ -523,7 +523,7 @@ jobs:
         env:
           BINARY_SHA256: ${{ needs.prepare.outputs.source_binary_sha256 }}
         run: bash .golib-tooling/tools/reuse-source-golib.sh install
-      - uses: faustbrian/go-library-tools/.github/actions/setup-bootstrap-proxy@712163686bea3c3ad465acdca026b4b7bf5f0b0b
+      - uses: faustbrian/go-library-tools/.github/actions/setup-bootstrap-proxy@389de30aa78992b418b61bd500779a1449e93317
         if: inputs.public_dependencies != true
         with:
           bootstrap_url: ${{ vars.GOLIB_BOOTSTRAP_PROXY_URL }}
@@ -666,7 +666,7 @@ jobs:
         env:
           BINARY_SHA256: ${{ needs.prepare.outputs.source_binary_sha256 }}
         run: bash .golib-tooling/tools/reuse-source-golib.sh install
-      - uses: faustbrian/go-library-tools/.github/actions/setup-bootstrap-proxy@712163686bea3c3ad465acdca026b4b7bf5f0b0b
+      - uses: faustbrian/go-library-tools/.github/actions/setup-bootstrap-proxy@389de30aa78992b418b61bd500779a1449e93317
         if: inputs.public_dependencies != true
         with:
           bootstrap_url: ${{ vars.GOLIB_BOOTSTRAP_PROXY_URL }}
