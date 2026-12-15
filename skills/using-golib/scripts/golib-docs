@@ -19,15 +19,17 @@ strip() {
 }
 
 modules() {
-	go list -m -f '{{if not .Main}}{{.Path}} {{.Version}}{{end}}' all
+	go list -mod=readonly -m -f '{{if not .Main}}{{.Path}} {{.Version}}{{end}}' all
 }
 
 describe() {
 	path=$1
 	version=$2
-	dir=$(go list -m -f '{{.Dir}}' "$path" 2>/dev/null || true)
+	dir=$(go list -mod=readonly -m -f '{{.Dir}}' "$path" 2>/dev/null || true)
 	if [ -z "$dir" ]; then
-		dir=$(go mod download -json "$path@$version" | sed -n 's/^[[:space:]]*"Dir": "\(.*\)",*$/\1/p')
+		# Download outside the application: with explicit arguments inside a
+		# module, go mod download would rewrite go.mod and go.sum.
+		dir=$(cd "${TMPDIR:-/tmp}" && GOWORK=off GOFLAGS= go mod download -json "$path@$version" | sed -n 's/^[[:space:]]*"Dir": "\(.*\)",*$/\1/p')
 	fi
 	if [ -z "$dir" ] || [ ! -d "$dir" ]; then
 		echo "golib-docs: cannot locate $path@$version in the module cache" >&2

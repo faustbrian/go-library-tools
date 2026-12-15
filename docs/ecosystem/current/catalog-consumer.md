@@ -22,7 +22,7 @@ Design language `1.0` (`unpublished`); tooling `dev`.
 
 - [github.com/faustbrian/go-tenancy/v2](https://pkg.go.dev/github.com/faustbrian/go-tenancy/v2@v2.0.3) — **active**, `v2.0.3`: Provide validated tenant identity, explicit tenant, system, and unscoped work, and fail-closed propagation and enforcement seams. ([README](https://github.com/faustbrian/go-tenancy/blob/v2.0.3/README.md))
 
-- [github.com/faustbrian/go-validation/v3](https://pkg.go.dev/github.com/faustbrian/go-validation/v3@v3.0.1) — **active**, `v3.0.1`: Provide deterministic typed application validation, bounded diagnostics, explicit presence semantics, reusable rules, and transport-neutral report composition. ([README](https://github.com/faustbrian/go-validation/blob/v3.0.1/README.md))
+- [github.com/faustbrian/go-validation/v3](https://pkg.go.dev/github.com/faustbrian/go-validation/v3@v3.1.0) — **active**, `v3.1.0`: Provide deterministic typed application validation, bounded diagnostics, explicit presence semantics, reusable rules, and transport-neutral report composition. ([README](https://github.com/faustbrian/go-validation/blob/v3.1.0/README.md))
 
 ## service-edge
 
@@ -40,7 +40,7 @@ Design language `1.0` (`unpublished`); tooling `dev`.
 
 - [github.com/faustbrian/go-capability/v2](https://pkg.go.dev/github.com/faustbrian/go-capability/v2@v2.1.0) — **active**, `v2.1.0`: Issue and verify narrowly scoped, tamper-evident, expiring capabilities and signed URLs with explicit replay, revocation, and storage boundaries. ([README](https://github.com/faustbrian/go-capability/blob/v2.1.0/README.md))
 
-- [github.com/faustbrian/go-http-middleware/v2](https://pkg.go.dev/github.com/faustbrian/go-http-middleware/v2@v2.1.1) — **active**, `v2.1.1`: Provide explicit, bounded server-side net/http middleware and deterministic chain composition without hidden registration or defaults. ([README](https://github.com/faustbrian/go-http-middleware/blob/v2.1.1/README.md))
+- [github.com/faustbrian/go-http-middleware/v2](https://pkg.go.dev/github.com/faustbrian/go-http-middleware/v2@v2.2.0) — **active**, `v2.2.0`: Provide explicit, bounded server-side net/http middleware and deterministic chain composition without hidden registration or defaults. ([README](https://github.com/faustbrian/go-http-middleware/blob/v2.2.0/README.md))
 
 - [github.com/faustbrian/go-password/v2](https://pkg.go.dev/github.com/faustbrian/go-password/v2@v2.1.0) — **active**, `v2.1.0`: Provide bounded Argon2id and bcrypt password hashing, verification, parsing, admission, and login-time upgrade primitives. ([README](https://github.com/faustbrian/go-password/blob/v2.1.0/README.md))
 
@@ -160,7 +160,7 @@ Design language `1.0` (`unpublished`); tooling `dev`.
 
 - [github.com/faustbrian/go-transactional-outbox/v2](https://pkg.go.dev/github.com/faustbrian/go-transactional-outbox/v2@v2.1.2) — **active**, `v2.1.2`: Own PostgreSQL transactional outbox persistence, durable claims and state transitions, and caller-bounded at-least-once relay execution. ([README](https://github.com/faustbrian/go-transactional-outbox/blob/v2.1.2/README.md))
 
-- [github.com/faustbrian/go-workflow/v3](https://pkg.go.dev/github.com/faustbrian/go-workflow/v3@v3.0.1) — **active**, `v3.0.1`: Provide immutable workflow definitions and history, deterministic orchestration decisions, bounded durable work processing, explicit recovery semantics, and a PostgreSQL persistence adapter. ([README](https://github.com/faustbrian/go-workflow/blob/v3.0.1/README.md))
+- [github.com/faustbrian/go-workflow/v3](https://pkg.go.dev/github.com/faustbrian/go-workflow/v3@v3.1.0) — **active**, `v3.1.0`: Provide immutable workflow definitions and history, deterministic orchestration decisions, bounded durable work processing, explicit recovery semantics, and a PostgreSQL persistence adapter. ([README](https://github.com/faustbrian/go-workflow/blob/v3.1.0/README.md))
 
 ## resilience
 
@@ -196,7 +196,7 @@ Design language `1.0` (`unpublished`); tooling `dev`.
 
 - [github.com/faustbrian/go-filesystem/v2](https://pkg.go.dev/github.com/faustbrian/go-filesystem/v2@v2.1.0) — **active**, `v2.1.0`: Provide capability-oriented streaming filesystem contracts, backend-specific adapters, composable decorators, and conformance helpers. ([README](https://github.com/faustbrian/go-filesystem/blob/v2.1.0/README.md))
 
-- [github.com/faustbrian/go-http-client/v3](https://pkg.go.dev/github.com/faustbrian/go-http-client/v3@v3.0.0) — **active**, `v3.0.0`: Provide typed outbound HTTP policy with finite transport defaults, immutable request specifications, deterministic middleware, and explicit response ownership. ([README](https://github.com/faustbrian/go-http-client/blob/v3.0.0/README.md))
+- [github.com/faustbrian/go-http-client/v3](https://pkg.go.dev/github.com/faustbrian/go-http-client/v3@v3.1.0) — **active**, `v3.1.0`: Provide typed outbound HTTP policy with finite transport defaults, immutable request specifications, deterministic middleware, and explicit response ownership. ([README](https://github.com/faustbrian/go-http-client/blob/v3.1.0/README.md))
 
 - [github.com/faustbrian/go-kafka/adapters/mskiam/v2](https://pkg.go.dev/github.com/faustbrian/go-kafka/adapters/mskiam/v2@v2.0.1) — **active**, `v2.0.1`: Provide Kafka SASL/OAUTHBEARER authentication configuration through AWS MSK IAM credentials and signing. ([README](https://github.com/faustbrian/go-kafka/blob/adapters/mskiam/v2.0.1/adapters/mskiam/README.md))
 
@@ -266,6 +266,8 @@ Design language `1.0` (`unpublished`); tooling `dev`.
 
 - [github.com/faustbrian/go-rule-engine/v2](https://pkg.go.dev/github.com/faustbrian/go-rule-engine/v2@v2.2.0) — **active**, `v2.2.0`: Provide deterministic typed rule construction, bounded compilation into immutable plans, explicit fact evaluation, canonical JSON, and redacted diagnostics without hidden I/O. ([README](https://github.com/faustbrian/go-rule-engine/blob/v2.2.0/README.md))
 
+- [github.com/faustbrian/go-state-machine/v2](https://pkg.go.dev/github.com/faustbrian/go-state-machine/v2@v2.0.1) — **active**, `v2.0.1`: Provide deterministic typed state-machine compilation, transition selection, inert effect planning, replay and evolution, with optional explicit execution, persistence, outbox delivery, and diagram rendering. ([README](https://github.com/faustbrian/go-state-machine/blob/v2.0.1/README.md))
+
 - [github.com/faustbrian/go-temporal/v3](https://pkg.go.dev/github.com/faustbrian/go-temporal/v3@v3.0.0) — **active**, `v3.0.0`: Provide immutable temporal algebra, explicit interval bounds and relations, normalized sets, fixed durations, daily intervals, strict notation, and versioned encodings. ([README](https://github.com/faustbrian/go-temporal/blob/v3.0.0/README.md))
 
 - [github.com/faustbrian/go-verkle-tree](https://pkg.go.dev/github.com/faustbrian/go-verkle-tree@v1.2.0) — **active**, `v1.2.0`: Provide bounded immutable authenticated key/value trees, roots, proofs, witnesses, stateless updates, and caller-owned storage protocols for the package-owned Bandersnatch IPA profile. ([README](https://github.com/faustbrian/go-verkle-tree/blob/v1.2.0/README.md))
@@ -274,6 +276,6 @@ Design language `1.0` (`unpublished`); tooling `dev`.
 
 - [github.com/faustbrian/go-analysis](https://pkg.go.dev/github.com/faustbrian/go-analysis@v1.5.0) — **deprecated**, `v1.5.0`: Provide deterministic go/analysis policies, governed rule metadata, and bounded JSON and SARIF reports for Go repositories. ([README](https://github.com/faustbrian/go-analysis/blob/v1.5.0/README.md)) ([migration](https://github.com/faustbrian/go-analysis/blob/v1.5.0/DEPRECATION.md))
 
-- [github.com/faustbrian/go-cli/v2](https://pkg.go.dev/github.com/faustbrian/go-cli/v2@v2.0.0) — **active**, `v2.0.0`: Provide explicit typed command construction, immutable compilation, deterministic parsing, lifecycle middleware, bounded output, and stable process-facing results. ([README](https://github.com/faustbrian/go-cli/blob/v2.0.0/README.md))
+- [github.com/faustbrian/go-cli/v2](https://pkg.go.dev/github.com/faustbrian/go-cli/v2@v2.1.0) — **active**, `v2.1.0`: Provide explicit typed command construction, immutable compilation, deterministic parsing, lifecycle middleware, bounded output, and stable process-facing results. ([README](https://github.com/faustbrian/go-cli/blob/v2.1.0/README.md))
 
 - [github.com/faustbrian/go-prompts](https://pkg.go.dev/github.com/faustbrian/go-prompts@v1.1.4) — **active**, `v1.1.4`: Provide typed interactive prompts, deterministic non-interactive parsing, semantic rendering, caller-driven presentation, and an explicit target-oriented terminal adapter. ([README](https://github.com/faustbrian/go-prompts/blob/v1.1.4/README.md))

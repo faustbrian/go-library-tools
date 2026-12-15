@@ -27,6 +27,7 @@ relative to the installed module directory.
 | Bridge immutable go-math decimals into rule-engine tagged values and deterministic equality and ordering operators without coupling the core module to decimal arithmetic. | `github.com/faustbrian/go-rule-engine/adapters/math` | `README.md` |
 | Bridge immutable go-measurement quantities into tagged rule-engine values and dimension-safe deterministic comparison operators. | `github.com/faustbrian/go-rule-engine/adapters/measurement` | `README.md`, `docs/adoption.md` |
 | Bridge exact go-temporal instants and periods into tagged rule-engine values and deterministic relation operators. | `github.com/faustbrian/go-rule-engine/adapters/temporal` | `README.md` |
+| Provide deterministic typed state-machine compilation, transition selection, inert effect planning, replay and evolution, with optional explicit execution, persistence, outbox delivery, and diagram rendering. | `github.com/faustbrian/go-state-machine` | `README.md`, `docs/adoption.md` |
 | Provide immutable temporal algebra, explicit interval bounds and relations, normalized sets, fixed durations, daily intervals, strict notation, and versioned encodings. | `github.com/faustbrian/go-temporal` | `README.md`, `docs/quickstart.md` |
 | Provide bounded immutable authenticated key/value trees, roots, proofs, witnesses, stateless updates, and caller-owned storage protocols for the package-owned Bandersnatch IPA profile. | `github.com/faustbrian/go-verkle-tree` | `README.md`, `docs/adoption.md` |
 

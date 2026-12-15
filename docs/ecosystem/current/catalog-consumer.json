@@ -66,10 +66,10 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-calendar",
-          "github.com/faustbrian/go-opening-hours",
-          "github.com/faustbrian/go-scheduler",
-          "github.com/faustbrian/go-temporal"
+          "github.com/faustbrian/go-calendar/v2",
+          "github.com/faustbrian/go-opening-hours/v6",
+          "github.com/faustbrian/go-scheduler/v3",
+          "github.com/faustbrian/go-temporal/v3"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -380,9 +380,9 @@
           "github.com/faustbrian/go-correlation/webhook"
         ],
         "companions": [
-          "github.com/faustbrian/go-http-middleware",
+          "github.com/faustbrian/go-http-middleware/v2",
           "github.com/faustbrian/go-log/v2",
-          "github.com/faustbrian/go-telemetry"
+          "github.com/faustbrian/go-telemetry/v4"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -490,8 +490,8 @@
         "adapters": [],
         "companions": [
           "github.com/faustbrian/go-correlation",
-          "github.com/faustbrian/go-idempotency",
-          "github.com/faustbrian/go-validation"
+          "github.com/faustbrian/go-idempotency/v3",
+          "github.com/faustbrian/go-validation/v3"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -896,7 +896,7 @@
       "go_version": "1.27.0",
       "kind": "public library",
       "releasable": true,
-      "version": "3.0.1",
+      "version": "3.1.0",
       "specifications": [
         "RFC 6901 JSON Pointer",
         "RFC 9457 Problem Details for HTTP APIs",
@@ -1280,7 +1280,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-authentication/oidc"
+          "github.com/faustbrian/go-authentication/oidc/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -1383,7 +1383,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-authentication/jwt"
+          "github.com/faustbrian/go-authentication/jwt/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -1774,7 +1774,7 @@
       "go_version": "1.27.0",
       "kind": "public library",
       "releasable": true,
-      "version": "2.1.1",
+      "version": "2.2.0",
       "specifications": [
         "Go 1.26.6 net/http and context contracts",
         "RFC 9110 HTTP Semantics",
@@ -1842,12 +1842,12 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-authentication",
-          "github.com/faustbrian/go-authorization",
+          "github.com/faustbrian/go-authentication/v3",
+          "github.com/faustbrian/go-authorization/v4",
           "github.com/faustbrian/go-correlation",
-          "github.com/faustbrian/go-router",
-          "github.com/faustbrian/go-service",
-          "github.com/faustbrian/go-telemetry"
+          "github.com/faustbrian/go-router/v2",
+          "github.com/faustbrian/go-service/v3",
+          "github.com/faustbrian/go-telemetry/v4"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -2049,9 +2049,9 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-http-middleware",
+          "github.com/faustbrian/go-http-middleware/v2",
           "github.com/faustbrian/go-router/v2/routertest",
-          "github.com/faustbrian/go-service"
+          "github.com/faustbrian/go-service/v3"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -2161,12 +2161,12 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-http-middleware",
-          "github.com/faustbrian/go-kafka/adapters/service",
-          "github.com/faustbrian/go-queue/adapters/service",
+          "github.com/faustbrian/go-http-middleware/v2",
+          "github.com/faustbrian/go-kafka/adapters/service/v2",
+          "github.com/faustbrian/go-queue/adapters/service/v2",
           "github.com/faustbrian/go-queue/queueservice",
           "github.com/faustbrian/go-scheduler/adapters/service",
-          "github.com/faustbrian/go-telemetry"
+          "github.com/faustbrian/go-telemetry/v4"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -3496,7 +3496,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-http-client",
+          "github.com/faustbrian/go-http-client/v3",
           "github.com/faustbrian/go-http-signature/compatibility"
         ],
         "supported_go": {
@@ -3694,7 +3694,7 @@
         "adapters": [],
         "companions": [
           "github.com/faustbrian/go-jsonrpc",
-          "github.com/faustbrian/go-openapi"
+          "github.com/faustbrian/go-openapi/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -3905,7 +3905,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-http-middleware",
+          "github.com/faustbrian/go-http-middleware/v2",
           "github.com/faustbrian/go-jsonrpc",
           "github.com/faustbrian/go-openrpc/v2"
         ],
@@ -4017,7 +4017,7 @@
           "github.com/faustbrian/go-openrpc/v2/jsonrpc"
         ],
         "companions": [
-          "github.com/faustbrian/go-json-schema",
+          "github.com/faustbrian/go-json-schema/v2",
           "github.com/faustbrian/go-jsonrpc"
         ],
         "supported_go": {
@@ -4549,7 +4549,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-http-client"
+          "github.com/faustbrian/go-http-client/v3"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -4656,7 +4656,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-wsdl",
+          "github.com/faustbrian/go-wsdl/v3",
           "github.com/faustbrian/go-xsd/v2/builder",
           "github.com/faustbrian/go-xsd/v2/compile",
           "github.com/faustbrian/go-xsd/v2/datatype",
@@ -5041,7 +5041,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-event-sourcing/adapters/kafka"
+          "github.com/faustbrian/go-event-sourcing/adapters/kafka/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -5132,7 +5132,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-event-sourcing/adapters/otel"
+          "github.com/faustbrian/go-event-sourcing/adapters/otel/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -5224,7 +5224,7 @@
         "adapters": [],
         "companions": [
           "github.com/faustbrian/go-event-sourcing/adapters/gokafka",
-          "github.com/faustbrian/go-event-sourcing/adapters/otel"
+          "github.com/faustbrian/go-event-sourcing/adapters/otel/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -5316,7 +5316,7 @@
         "adapters": [],
         "companions": [
           "github.com/faustbrian/go-event-sourcing/adapters/gotelemetry",
-          "github.com/faustbrian/go-event-sourcing/adapters/kafka"
+          "github.com/faustbrian/go-event-sourcing/adapters/kafka/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -6014,7 +6014,7 @@
           "github.com/faustbrian/go-lease/v3/valkey"
         ],
         "companions": [
-          "github.com/faustbrian/go-cache",
+          "github.com/faustbrian/go-cache/v4",
           "github.com/faustbrian/go-lease/v3/leasetest"
         ],
         "supported_go": {
@@ -6118,9 +6118,9 @@
           "github.com/faustbrian/go-migrations/v4/postgres"
         ],
         "companions": [
-          "github.com/faustbrian/go-idempotency",
-          "github.com/faustbrian/go-postgres",
-          "github.com/faustbrian/go-transactional-outbox"
+          "github.com/faustbrian/go-idempotency/v3",
+          "github.com/faustbrian/go-postgres/v3",
+          "github.com/faustbrian/go-transactional-outbox/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -6668,11 +6668,11 @@
           "github.com/faustbrian/go-queue/v2/valkeystream"
         ],
         "companions": [
-          "github.com/faustbrian/go-event-sourcing/adapters/queue",
-          "github.com/faustbrian/go-idempotency",
-          "github.com/faustbrian/go-queue-control-plane",
-          "github.com/faustbrian/go-scheduler",
-          "github.com/faustbrian/go-transactional-outbox/adapters/queue"
+          "github.com/faustbrian/go-event-sourcing/adapters/queue/v2",
+          "github.com/faustbrian/go-idempotency/v3",
+          "github.com/faustbrian/go-queue-control-plane/v6",
+          "github.com/faustbrian/go-scheduler/v3",
+          "github.com/faustbrian/go-transactional-outbox/adapters/queue/v3"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -7230,7 +7230,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-telemetry"
+          "github.com/faustbrian/go-telemetry/v4"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -7489,7 +7489,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-idempotency"
+          "github.com/faustbrian/go-idempotency/v3"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -7532,7 +7532,7 @@
       "go_version": "1.27.0",
       "kind": "public library",
       "releasable": true,
-      "version": "3.0.1",
+      "version": "3.1.0",
       "specifications": [],
       "owned_dependencies": [],
       "cohesion": {
@@ -7557,7 +7557,8 @@
         ],
         "package_selection": {
           "github.com/faustbrian/go-workflow/v3": "Use for immutable workflow definitions, durable history and transition contracts, deterministic orchestration, bounded workers, lifecycle commands, and reconciliation semantics.",
-          "github.com/faustbrian/go-workflow/v3/postgres": "Use for pgx-backed atomic workflow transitions, history, due work, fencing, reconciliation, and audited dead-letter administration."
+          "github.com/faustbrian/go-workflow/v3/postgres": "Use for pgx-backed atomic workflow transitions, history, due work, fencing, reconciliation, and audited dead-letter administration.",
+          "github.com/faustbrian/go-workflow/v3/workflowtest": "Use in tests for an in-memory store, a manual clock and a harness that drives definitions through the production worker and processors."
         },
         "lifecycle_status": "active",
         "maturity": "stable",
@@ -7581,17 +7582,18 @@
           "background_work": "package"
         },
         "optional_owned_dependencies": [
-          "github.com/faustbrian/go-cloudevents/adapters/golib",
-          "github.com/faustbrian/go-kafka",
-          "github.com/faustbrian/go-transactional-outbox",
-          "github.com/faustbrian/go-transactional-outbox/adapters/kafka"
+          "github.com/faustbrian/go-cloudevents/adapters/golib/v4",
+          "github.com/faustbrian/go-kafka/v2",
+          "github.com/faustbrian/go-transactional-outbox/adapters/kafka/v3",
+          "github.com/faustbrian/go-transactional-outbox/v2"
         ],
         "adapters": [
           "github.com/faustbrian/go-workflow/v3/postgres"
         ],
         "companions": [
-          "github.com/faustbrian/go-state-machine",
-          "github.com/faustbrian/go-temporal"
+          "github.com/faustbrian/go-state-machine/v2",
+          "github.com/faustbrian/go-temporal/v3",
+          "github.com/faustbrian/go-workflow/v3/workflowtest"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -7759,9 +7761,9 @@
         "companions": [
           "github.com/faustbrian/go-circuit-breaker",
           "github.com/faustbrian/go-concurrency-limit",
-          "github.com/faustbrian/go-resilience",
-          "github.com/faustbrian/go-retry",
-          "github.com/faustbrian/go-semaphore"
+          "github.com/faustbrian/go-resilience/v2",
+          "github.com/faustbrian/go-retry/v3",
+          "github.com/faustbrian/go-semaphore/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -7850,13 +7852,13 @@
           "github.com/faustbrian/go-adaptive-throttle",
           "github.com/faustbrian/go-bulkhead",
           "github.com/faustbrian/go-concurrency-limit",
-          "github.com/faustbrian/go-fault-injection",
+          "github.com/faustbrian/go-fault-injection/v2",
           "github.com/faustbrian/go-hedge",
-          "github.com/faustbrian/go-http-client",
-          "github.com/faustbrian/go-rate-limit",
-          "github.com/faustbrian/go-resilience",
-          "github.com/faustbrian/go-retry",
-          "github.com/faustbrian/go-semaphore"
+          "github.com/faustbrian/go-http-client/v3",
+          "github.com/faustbrian/go-rate-limit/v3",
+          "github.com/faustbrian/go-resilience/v2",
+          "github.com/faustbrian/go-retry/v3",
+          "github.com/faustbrian/go-semaphore/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -7942,10 +7944,10 @@
           "github.com/faustbrian/go-bulkhead",
           "github.com/faustbrian/go-circuit-breaker",
           "github.com/faustbrian/go-hedge",
-          "github.com/faustbrian/go-rate-limit",
-          "github.com/faustbrian/go-resilience",
-          "github.com/faustbrian/go-retry",
-          "github.com/faustbrian/go-semaphore"
+          "github.com/faustbrian/go-rate-limit/v3",
+          "github.com/faustbrian/go-resilience/v2",
+          "github.com/faustbrian/go-retry/v3",
+          "github.com/faustbrian/go-semaphore/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -8028,8 +8030,8 @@
         "adapters": [],
         "companions": [
           "github.com/faustbrian/go-circuit-breaker",
-          "github.com/faustbrian/go-resilience",
-          "github.com/faustbrian/go-retry"
+          "github.com/faustbrian/go-resilience/v2",
+          "github.com/faustbrian/go-retry/v3"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -8118,7 +8120,7 @@
         "companions": [
           "github.com/faustbrian/go-circuit-breaker",
           "github.com/faustbrian/go-concurrency-limit",
-          "github.com/faustbrian/go-retry"
+          "github.com/faustbrian/go-retry/v3"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -8320,11 +8322,11 @@
           "github.com/faustbrian/go-bulkhead",
           "github.com/faustbrian/go-circuit-breaker",
           "github.com/faustbrian/go-concurrency-limit",
-          "github.com/faustbrian/go-fault-injection",
+          "github.com/faustbrian/go-fault-injection/v2",
           "github.com/faustbrian/go-hedge",
-          "github.com/faustbrian/go-rate-limit",
-          "github.com/faustbrian/go-retry",
-          "github.com/faustbrian/go-semaphore"
+          "github.com/faustbrian/go-rate-limit/v3",
+          "github.com/faustbrian/go-retry/v3",
+          "github.com/faustbrian/go-semaphore/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -8427,8 +8429,8 @@
           "github.com/faustbrian/go-bulkhead",
           "github.com/faustbrian/go-circuit-breaker",
           "github.com/faustbrian/go-hedge",
-          "github.com/faustbrian/go-idempotency",
-          "github.com/faustbrian/go-rate-limit"
+          "github.com/faustbrian/go-idempotency/v3",
+          "github.com/faustbrian/go-rate-limit/v3"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -8517,7 +8519,7 @@
         "companions": [
           "github.com/faustbrian/go-bulkhead",
           "github.com/faustbrian/go-concurrency-limit",
-          "github.com/faustbrian/go-service"
+          "github.com/faustbrian/go-service/v3"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -8944,7 +8946,7 @@
         ],
         "companions": [
           "github.com/faustbrian/go-filesystem/v2/fstest",
-          "github.com/faustbrian/go-tabular"
+          "github.com/faustbrian/go-tabular/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -8997,7 +8999,7 @@
       "go_version": "1.27.0",
       "kind": "public library",
       "releasable": true,
-      "version": "3.0.0",
+      "version": "3.1.0",
       "specifications": [
         "RFC 3986 URI Generic Syntax",
         "RFC 9110 HTTP Semantics",
@@ -9035,7 +9037,8 @@
           "github.com/faustbrian/go-http-client/v3"
         ],
         "package_selection": {
-          "github.com/faustbrian/go-http-client/v3": "Use for bounded outbound HTTP transport, request construction, authentication, middleware, response ownership, and explicitly selected HTTP policy."
+          "github.com/faustbrian/go-http-client/v3": "Use for bounded outbound HTTP transport, request construction, authentication, middleware, response ownership, and explicitly selected HTTP policy.",
+          "github.com/faustbrian/go-http-client/v3/httpclienttest": "Use in tests to stub outbound responses by method and path, record requests and fail on requests nothing stubbed."
         },
         "lifecycle_status": "active",
         "maturity": "stable",
@@ -9064,9 +9067,9 @@
         "companions": [
           "github.com/faustbrian/go-hedge",
           "github.com/faustbrian/go-http-signature",
-          "github.com/faustbrian/go-idempotency",
-          "github.com/faustbrian/go-rate-limit",
-          "github.com/faustbrian/go-retry"
+          "github.com/faustbrian/go-idempotency/v3",
+          "github.com/faustbrian/go-rate-limit/v3",
+          "github.com/faustbrian/go-retry/v3"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -9247,7 +9250,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-telemetry"
+          "github.com/faustbrian/go-telemetry/v4"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -9533,7 +9536,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-queue/adapters/rabbitmq",
+          "github.com/faustbrian/go-queue/adapters/rabbitmq/v2",
           "github.com/faustbrian/go-queue/rabbitmq"
         ],
         "supported_go": {
@@ -9985,8 +9988,8 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-cloudevents/adapters/golib",
-          "github.com/faustbrian/go-queue",
+          "github.com/faustbrian/go-cloudevents/adapters/golib/v4",
+          "github.com/faustbrian/go-queue/v2",
           "github.com/faustbrian/go-transactional-outbox/adapters/gorabbitstream"
         ],
         "supported_go": {
@@ -10489,10 +10492,10 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-json-schema",
-          "github.com/faustbrian/go-schema-registry",
-          "github.com/faustbrian/go-wsdl",
-          "github.com/faustbrian/go-xsd"
+          "github.com/faustbrian/go-json-schema/v2",
+          "github.com/faustbrian/go-schema-registry/v3",
+          "github.com/faustbrian/go-wsdl/v3",
+          "github.com/faustbrian/go-xsd/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -10760,8 +10763,8 @@
           "github.com/faustbrian/go-calendar/v2/calendartest",
           "github.com/faustbrian/go-calendar/v2/timezone",
           "github.com/faustbrian/go-clock",
-          "github.com/faustbrian/go-opening-hours",
-          "github.com/faustbrian/go-temporal"
+          "github.com/faustbrian/go-opening-hours/v6",
+          "github.com/faustbrian/go-temporal/v3"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -10858,7 +10861,7 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-json-schema"
+          "github.com/faustbrian/go-json-schema/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -12300,8 +12303,8 @@
         "optional_owned_dependencies": [],
         "adapters": [],
         "companions": [
-          "github.com/faustbrian/go-authorization",
-          "github.com/faustbrian/go-feature-flags"
+          "github.com/faustbrian/go-authorization/v4",
+          "github.com/faustbrian/go-feature-flags/v2"
         ],
         "supported_go": {
           "minimum": "1.27.0",
@@ -12334,6 +12337,113 @@
           "implementation": "not-started",
           "hardening": "not-started",
           "release": "not-started"
+        }
+      }
+    },
+    {
+      "repository": "github.com/faustbrian/go-state-machine",
+      "directory": ".",
+      "module_path": "github.com/faustbrian/go-state-machine/v2",
+      "go_version": "1.27.0",
+      "kind": "public library",
+      "releasable": true,
+      "version": "2.0.1",
+      "specifications": [],
+      "owned_dependencies": [],
+      "cohesion": {
+        "family": "domain-utilities",
+        "secondary_capabilities": [
+          "data-encoding",
+          "database-and-storage",
+          "eventing-and-messaging",
+          "testing-and-conformance"
+        ],
+        "responsibility": "Provide deterministic typed state-machine compilation, transition selection, inert effect planning, replay and evolution, with optional explicit execution, persistence, outbox delivery, and diagram rendering.",
+        "non_goals": [
+          "Own durable workflow scheduling, timers, activities, retries, distributed compensation, or recovery orchestration.",
+          "Execute effects, perform persistence, or acquire application resources implicitly from the core package.",
+          "Provide a rule engine, queue, saga framework, or dependency-injection container."
+        ],
+        "public_package_identifier": "statemachine",
+        "primary_entry_packages": [
+          "github.com/faustbrian/go-state-machine/v2"
+        ],
+        "package_selection": {
+          "github.com/faustbrian/go-state-machine/v2": "Use to compile typed finite-state definitions into immutable machines, select transitions, plan inert effects, replay inputs, and validate or evolve history.",
+          "github.com/faustbrian/go-state-machine/v2/diagram": "Use to render a compiled machine graph as bounded Mermaid or Graphviz output.",
+          "github.com/faustbrian/go-state-machine/v2/memory": "Use for concurrency-safe ephemeral state-machine persistence in tests, development, or non-durable processes.",
+          "github.com/faustbrian/go-state-machine/v2/outbox": "Use to relay persisted state-machine effects with explicit leases, failure classification, and at-least-once delivery.",
+          "github.com/faustbrian/go-state-machine/v2/postgres": "Use for durable PostgreSQL state, history, snapshots, optimistic transitions, and atomic outbox insertion.",
+          "github.com/faustbrian/go-state-machine/v2/runner": "Use to execute an inert effect plan explicitly with ordered handling, cancellation, panic containment, and outcome recording.",
+          "github.com/faustbrian/go-state-machine/v2/statemachinetest": "Use to verify custom Store and effect-runner implementations against reusable conformance contracts."
+        },
+        "lifecycle_status": "active",
+        "maturity": "preview",
+        "construction_styles": [
+          "builder-compile",
+          "new-options",
+          "plain-function"
+        ],
+        "lifecycle_styles": [
+          "stateless"
+        ],
+        "ownership": {
+          "configuration": "caller",
+          "mutable_inputs": [
+            "borrow",
+            "copy"
+          ],
+          "runtime_resources": "caller",
+          "background_work": "none"
+        },
+        "optional_owned_dependencies": [],
+        "adapters": [
+          "github.com/faustbrian/go-state-machine/v2/diagram",
+          "github.com/faustbrian/go-state-machine/v2/memory",
+          "github.com/faustbrian/go-state-machine/v2/outbox",
+          "github.com/faustbrian/go-state-machine/v2/postgres",
+          "github.com/faustbrian/go-state-machine/v2/runner"
+        ],
+        "companions": [
+          "github.com/faustbrian/go-temporal/v3",
+          "github.com/faustbrian/go-workflow/v3"
+        ],
+        "supported_go": {
+          "minimum": "1.27.0",
+          "tested": [
+            "1.27.0"
+          ]
+        },
+        "supported_platforms": [
+          "portable-go"
+        ],
+        "supported_backends": [
+          "memory",
+          "postgresql"
+        ],
+        "supported_protocols": [
+          "graphviz-dot",
+          "mermaid",
+          "postgresql"
+        ],
+        "documentation": {
+          "readme": "README.md",
+          "api": "docs/api.md",
+          "adoption": "docs/adoption.md",
+          "security": "SECURITY.md",
+          "compatibility": "COMPATIBILITY.md",
+          "performance": "docs/performance.md",
+          "examples": "examples_test.go",
+          "faq": "docs/faq.md",
+          "changelog": "CHANGELOG.md",
+          "pkg_go_dev": "https://pkg.go.dev/github.com/faustbrian/go-state-machine",
+          "ecosystem_index": "https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/README.md"
+        },
+        "known_good_compatibility_sets": [],
+        "delivery": {
+          "implementation": "in-progress",
+          "hardening": "in-progress",
+          "release": "blocked"
         }
       }
     },
@@ -12692,7 +12802,7 @@
       "go_version": "1.27.0",
       "kind": "public library",
       "releasable": true,
-      "version": "2.0.0",
+      "version": "2.1.0",
       "specifications": [],
       "owned_dependencies": [],
       "cohesion": {

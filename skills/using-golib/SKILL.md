@@ -11,16 +11,19 @@ that ships inside the version this application's `go.mod` selects.
 
 ## Find the installed documentation
 
-Run the bundled script from the application module, where `go.mod` lives:
+Run the bundled script from the application module, where `go.mod` lives.
+`<skill>` is this skill's own directory, such as `.agents/skills/using-golib`:
 
 ```sh
-scripts/golib-docs github.com/faustbrian/go-postgres   # one module, any major
-scripts/golib-docs --all                               # every golib module in go.mod
+<skill>/scripts/golib-docs github.com/faustbrian/go-postgres   # one module, any major
+<skill>/scripts/golib-docs --all                               # every golib module in go.mod
 ```
 
 It prints the selected module path and version, its directory in the Go
 module cache, and its `README.md` and `docs/` paths. The script runs
-`go list -m`, downloads a missing module with `go mod download`, and
+`go list -mod=readonly -m`, which also works in vendored applications, and
+downloads a module missing from the cache with `go mod download` outside the
+application, so `go.mod`, `go.sum` and `vendor/` never change. It
 accepts a module path with or without its `/vN` major suffix. A module that
 is not in `go.mod` is an error: add it with `go get` before using it.
 

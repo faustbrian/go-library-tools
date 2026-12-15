@@ -118,6 +118,24 @@ func TestRenderRejectsInvalidCatalogs(t *testing.T) {
 	}
 }
 
+func TestRenderKeepsTheHighestMajorWhicheverComesFirst(t *testing.T) {
+	t.Parallel()
+
+	readme := map[string]string{"readme": "README.md"}
+	files, err := skill.Render(catalogJSON(t, "consumer",
+		module("github.com/faustbrian/go-postgres", ".", "persistence", "Version one.", "active", readme),
+		module("github.com/faustbrian/go-postgres/v3", ".", "persistence", "Version three.", "active", readme),
+		module("github.com/faustbrian/go-postgres/v2", ".", "persistence", "Version two.", "active", readme),
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := string(files[1].Content)
+	if !strings.Contains(table, "Version three.") || strings.Contains(table, "Version one.") || strings.Contains(table, "Version two.") {
+		t.Fatalf("packages.md did not keep the highest major:\n%s", table)
+	}
+}
+
 func TestBasePath(t *testing.T) {
 	t.Parallel()
 

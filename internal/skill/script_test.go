@@ -14,21 +14,27 @@ import (
 // fakeGo answers the two go commands the script runs from a fixed module
 // graph, so the script is tested without a network or module cache.
 const fakeGo = `#!/bin/sh
-case "$1 $2" in
-"list -m")
-	if [ "$3" = "-f" ] && [ "$5" = "all" ]; then
+# Like a vendored application, refuse module-graph queries without -mod=readonly.
+if [ "$1" = list ]; then
+	[ "$2" = -mod=readonly ] || { echo "go: inconsistent vendoring" >&2; exit 1; }
+	shift 2
+	if [ "$4" = all ]; then
 		[ -f go.mod ] || { echo "go: no go.mod" >&2; exit 1; }
 		printf '%s\n' "github.com/faustbrian/go-postgres/v3 v3.2.1" "github.com/faustbrian/go-queue/v2 v2.1.0" "github.com/faustbrian/go-cold v1.0.0" "golang.org/x/sync v0.1.0"
 		exit 0
 	fi
-	case "$5" in
+	case "$4" in
 	github.com/faustbrian/go-cold) echo ""; exit 0 ;;
-	*) echo "$CACHE/$5"; exit 0 ;;
-	esac ;;
-"mod download")
+	*) echo "$CACHE/$4"; exit 0 ;;
+	esac
+fi
+if [ "$1 $2" = "mod download" ]; then
+	# Record where the download ran and with which GOWORK and GOFLAGS.
+	echo "$(pwd -P) GOWORK=$GOWORK GOFLAGS=$GOFLAGS" >>"$CACHE/downloads.log"
+	[ -f go.mod ] && { echo "go: download inside a module rewrites go.sum" >&2; exit 4; }
 	printf '{\n\t"Path": "x",\n\t"Dir": "%s",\n\t"Sum": "h1:x"\n}\n' "$CACHE/downloaded/${4%@*}"
-	exit 0 ;;
-esac
+	exit 0
+fi
 echo "unexpected go $*" >&2
 exit 3
 `
@@ -52,7 +58,10 @@ func runScript(t *testing.T, workdir string, args ...string) (string, string, in
 	}
 	command := exec.CommandContext(t.Context(), filepath.Join(root, "skill", "scripts", "golib-docs"), args...)
 	command.Dir = workdir
-	command.Env = []string{"PATH=" + bin + ":/usr/bin:/bin", "CACHE=" + workdir + "/cache"}
+	command.Env = []string{
+		"PATH=" + bin + ":/usr/bin:/bin", "CACHE=" + workdir + "/cache",
+		"TMPDIR=" + t.TempDir(), "GOFLAGS=-mod=vendor", "GOWORK=" + workdir + "/go.work",
+	}
 	var stdout, stderr strings.Builder
 	command.Stdout, command.Stderr = &stdout, &stderr
 	err = command.Run()
@@ -117,6 +126,18 @@ func TestDocsScriptAllDownloadsMissingModules(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "dir     "+workdir+"/cache/downloaded/github.com/faustbrian/go-cold\n") {
 		t.Fatalf("--all did not download the missing module:\n%s", stdout)
+	}
+	log, err := os.ReadFile(filepath.Join(workdir, "cache", "downloads.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := filepath.EvalSymlinks(workdir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Split(strings.TrimSpace(string(log)), "\n"); len(lines) != 1 ||
+		strings.HasPrefix(lines[0], resolved+" ") || !strings.HasSuffix(lines[0], " GOWORK=off GOFLAGS=") {
+		t.Fatalf("download ran as %q, want outside %s with GOWORK=off and no GOFLAGS", log, resolved)
 	}
 }
 

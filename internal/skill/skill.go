@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -72,6 +73,7 @@ var (
 
 type row struct {
 	family, module, task, guides string
+	major                        int
 	deprecated                   bool
 }
 
@@ -93,16 +95,20 @@ func Render(catalogJSON []byte) ([]File, error) {
 		return nil, fmt.Errorf("%w: %d modules, want 1 through %d", ErrInvalidCatalog, len(parsed.Modules), maxModules)
 	}
 	rows := make([]row, 0, len(parsed.Modules))
-	seen := make(map[string]bool, len(parsed.Modules))
+	index := make(map[string]int, len(parsed.Modules))
 	for _, module := range parsed.Modules {
 		item, err := moduleRow(module)
 		if err != nil {
 			return nil, err
 		}
-		if seen[item.module] {
+		// Several majors of one module share a base path; keep the highest.
+		if existing, seen := index[item.module]; seen {
+			if item.major > rows[existing].major {
+				rows[existing] = item
+			}
 			continue
 		}
-		seen[item.module] = true
+		index[item.module] = len(rows)
 		rows = append(rows, item)
 	}
 	slices.SortFunc(rows, func(left, right row) int {
@@ -141,7 +147,7 @@ func moduleRow(module catalogModule) (row, error) {
 		guides = []string{"`README.md`"}
 	}
 	return row{
-		family: family, module: BasePath(module.ModulePath), task: task,
+		family: family, module: BasePath(module.ModulePath), task: task, major: majorOf(module.ModulePath),
 		guides: strings.Join(guides, ", "), deprecated: module.Cohesion.LifecycleStatus == "deprecated",
 	}, nil
 }
@@ -169,6 +175,20 @@ func guideReference(document string) (string, error) {
 		return "", ErrInvalidCatalog
 	}
 	return "`" + document + "`", nil
+}
+
+// majorOf returns the highest major-version element after the repository,
+// or 1 when the path has none.
+func majorOf(modulePath string) int {
+	major := 1
+	for index, element := range strings.Split(modulePath, "/") {
+		if index >= 3 && majorElement.MatchString(element) {
+			if value, err := strconv.Atoi(element[1:]); err == nil && value > major {
+				major = value
+			}
+		}
+	}
+	return major
 }
 
 // BasePath removes major-version path elements after the repository, so

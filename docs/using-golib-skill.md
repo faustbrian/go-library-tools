@@ -34,8 +34,11 @@ cp -R /tmp/golib-tools/skills/using-golib .agents/skills/
 .agents/skills/using-golib/scripts/golib-docs github.com/faustbrian/go-postgres
 ```
 
-The script needs only a Go toolchain and the application's `go.mod`; it
-changes neither file. Re-copy the skill after a go-library-tools release to
+The script needs only a Go toolchain and the application's `go.mod`. It reads
+the module graph with `-mod=readonly`, so it also works in vendored
+applications, and it downloads a module missing from the cache outside the
+application with `GOWORK=off`, so it never changes `go.mod`, `go.sum` or
+`vendor/`. Re-copy the skill after a go-library-tools release to
 pick up new modules in the task table. Version matching does not depend on
 re-copying, because the script always resolves the versions in `go.mod`.
 
