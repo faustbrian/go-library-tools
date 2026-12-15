@@ -25,7 +25,7 @@ var lintFloorPolicy string
 const (
 	lintFloorModulePlaceholder = "__GOLIB_MODULE_PATH__"
 	// nilAwayPluginVersion matches the NilAway golangci-lint plugin pinned by
-	// the Mono applications, so both fleets report the same nil flows.
+	// the application fleet, so both fleets report the same nil flows.
 	nilAwayPluginVersion = "v0.0.0-20260918162853-acb8859b9031"
 )
 

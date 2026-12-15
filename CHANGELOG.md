@@ -26,7 +26,7 @@ requires the v2.7.0 tag and release.
 ### Changed
 
 - Run one canonical lint floor for every module with the `lint` gate, in
-  addition to its own `.golangci.yml`: the Mono fleet golangci-lint floor,
+  addition to its own `.golangci.yml`: the application fleet golangci-lint floor,
   strict `exhaustive` and NilAway as a golangci-lint module plugin scoped to
   the module. Each `//nolint` directive must name its linters and give a
   reason; a reasoned `//nolint:nilaway` is not reported as unused. The floor
