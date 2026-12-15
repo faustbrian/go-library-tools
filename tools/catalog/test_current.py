@@ -74,6 +74,22 @@ class CurrentCatalogTest(unittest.TestCase):
             "github.com/faustbrian/go-postgres/v2 lists v2; latest published tag is github.com/faustbrian/go-postgres/v3@v3.10.0",
         ])
 
+    def test_tag_versions_repoints_modules_released_at_a_newer_major(self):
+        module = {
+            "module_path": "github.com/faustbrian/go-postgres", "releasable": True, "version": "1.1.0",
+            "packages": [{"import_path": "github.com/faustbrian/go-postgres/pool"}],
+            "cohesion": {"documentation": {"pkg_go_dev": "https://pkg.go.dev/github.com/faustbrian/go-postgres@v1.1.0"}},
+            "owned_dependencies": ["github.com/faustbrian/go-postgresql"],
+        }
+        projection = {"modules": [module]}
+        current.tag_versions(projection, fake_fetch)
+        moved = projection["modules"][0]
+        self.assertEqual(moved["module_path"], "github.com/faustbrian/go-postgres/v3")
+        self.assertEqual(moved["version"], "3.10.0")
+        self.assertEqual(moved["packages"][0]["import_path"], "github.com/faustbrian/go-postgres/v3/pool")
+        self.assertEqual(moved["cohesion"]["documentation"]["pkg_go_dev"], "https://pkg.go.dev/github.com/faustbrian/go-postgres/v3@v1.1.0")
+        self.assertEqual(moved["owned_dependencies"], ["github.com/faustbrian/go-postgresql"])
+
     def test_tag_versions_uses_tags_and_drops_unpublished(self):
         projection = {"modules": [
             {"module_path": "github.com/faustbrian/go-clock", "releasable": True, "version": "1.1.0"},
@@ -85,14 +101,27 @@ class CurrentCatalogTest(unittest.TestCase):
         self.assertFalse(projection["modules"][1]["releasable"])
         self.assertEqual(projection["modules"][2]["version"], "unreleased")
 
-    def test_fetch_maps_missing_to_none_and_raises_other_errors(self):
+    def test_fetch_maps_missing_to_none_and_retries_transient_errors(self):
         missing = urllib.error.HTTPError("u", 410, "gone", {}, None)
         with mock.patch.object(current.urllib.request, "urlopen", side_effect=missing):
-            self.assertIsNone(current.fetch("https://proxy.example/x"))
-        failure = urllib.error.HTTPError("u", 500, "error", {}, None)
+            self.assertIsNone(current.fetch("https://proxy.example/x", sleep=lambda _: None))
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b"v1.0.0\n"
+        failure = urllib.error.HTTPError("u", 502, "error", {}, None)
+        with mock.patch.object(current.urllib.request, "urlopen", side_effect=[TimeoutError(), failure, response]) as opened:
+            self.assertEqual(current.fetch("https://proxy.example/x", sleep=lambda _: None), b"v1.0.0\n")
+            self.assertEqual(opened.call_count, 3)
         with mock.patch.object(current.urllib.request, "urlopen", side_effect=failure):
             with self.assertRaises(urllib.error.HTTPError):
-                current.fetch("https://proxy.example/x")
+                current.fetch("https://proxy.example/x", sleep=lambda _: None)
+        forbidden = urllib.error.HTTPError("u", 403, "forbidden", {}, None)
+        with mock.patch.object(current.urllib.request, "urlopen", side_effect=forbidden) as opened:
+            with self.assertRaises(urllib.error.HTTPError):
+                current.fetch("https://proxy.example/x", sleep=lambda _: None)
+            self.assertEqual(opened.call_count, 1)
+        with mock.patch.object(current.urllib.request, "urlopen", side_effect=urllib.error.URLError("down")):
+            with self.assertRaises(urllib.error.URLError):
+                current.fetch("https://proxy.example/x", sleep=lambda _: None)
 
     def test_check_command_exit_codes(self):
         directory = Path(self.id().replace(".", "_"))

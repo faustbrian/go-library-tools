@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -42,15 +43,26 @@ def escape(module_path: str) -> str:
     return re.sub(r"[A-Z]", lambda match: "!" + match.group(0).lower(), module_path)
 
 
-def fetch(url: str) -> bytes | None:
-    """Return the body, or None when the proxy has no such module or version."""
-    try:
-        with urllib.request.urlopen(url, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 - fixed HTTPS proxy
-            return response.read(16 << 20)
-    except urllib.error.HTTPError as error:
-        if error.code in (404, 410):
-            return None
-        raise
+def fetch(url: str, attempts: int = 3, sleep=time.sleep) -> bytes | None:
+    """Return the body, or None when the proxy has no such module or version.
+
+    Timeouts, connection failures and server errors are retried with backoff;
+    the last failure is raised.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 - fixed HTTPS proxy
+                return response.read(16 << 20)
+        except urllib.error.HTTPError as error:
+            if error.code in (404, 410):
+                return None
+            if error.code < 500 or attempt == attempts:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == attempts:
+                raise
+        sleep(2 ** attempt)
+    raise AssertionError("unreachable")
 
 
 def release_key(version: str) -> tuple[int, int, int]:
@@ -142,15 +154,27 @@ def checkout(repository: str, commit: str, directory: Path) -> None:
     run(["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"], directory)
 
 
+def repoint(module: dict, old_path: str, new_path: str) -> dict:
+    """Return module with every reference to old_path moved to new_path."""
+    pattern = re.compile(re.escape(old_path) + r'(?=["/@])')
+    return json.loads(pattern.sub(new_path, json.dumps(module)))
+
+
 def tag_versions(projection: dict, fetcher=fetch) -> None:
     """Replace each releasable module's manifest version with its latest tag.
 
-    A releasable module with no published release is marked not releasable,
-    so the consumer view lists only installable versions.
+    A module released at a newer major than the tag's manifest lists, such
+    as a nested adapter tagged after the root, is re-pointed to that major's
+    path. A releasable module with no published release is marked not
+    releasable, so the consumer view lists only installable versions.
     """
-    for module in projection["modules"]:
+    for index, module in enumerate(projection["modules"]):
         if not module.get("releasable"):
             continue
+        base, major = split_major(module["module_path"])
+        newer = latest_major(base, fetcher, minimum=major + 1)
+        if newer is not None:
+            module = projection["modules"][index] = repoint(module, module["module_path"], newer[0])
         versions = releases(module["module_path"], fetcher)
         if versions:
             module["version"] = versions[-1].removeprefix("v")
