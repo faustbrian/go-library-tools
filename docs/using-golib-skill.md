@@ -41,8 +41,10 @@ re-copying, because the script always resolves the versions in `go.mod`.
 
 ## Regenerate it
 
-`golib skill generate --catalog docs/ecosystem/catalog-consumer.json --output skills/using-golib`
-renders the skill from the consumer catalog. `golib skill check` with the same
+`golib skill generate --catalog docs/ecosystem/current/catalog-consumer.json --output skills/using-golib`
+renders the skill from the [current consumer catalog](ecosystem/current/catalog-consumer.md),
+which lists every module at its latest published major. Regenerate it after
+`tools/catalog/current.py generate` refreshes that catalog. `golib skill check` with the same
 arguments fails when the checked-in files differ, and runs in the metadata
 contract with the other repository checks.
 

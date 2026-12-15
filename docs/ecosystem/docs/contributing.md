@@ -4,7 +4,7 @@
 
 A normal library contribution needs the owning standalone repository, not a
 Golib monorepo, sibling checkouts, ecosystem ledger or new Tools release.
-Choose the owner in the [consumer catalog](../catalog-consumer.md) or
+Choose the owner in the [current consumer catalog](../current/catalog-consumer.md) or
 [engineering catalog](../catalog-engineering.md), then read that repository's
 `CONTRIBUTING.md`, `AGENTS.md`, `go.mod`, Makefile and CI at the revision you
 intend to change. Nested adapters are separate modules within their owner's

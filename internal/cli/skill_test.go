@@ -51,6 +51,12 @@ func TestSkillGenerateAndCheck(t *testing.T) {
 	if code, _, stderr := run("skill", "generate", "--catalog", "missing.json", "--output", "o"); code != 1 || !strings.Contains(stderr, "open catalog") {
 		t.Fatalf("generate(missing catalog) = %d, %q", code, stderr)
 	}
+	if err := os.Mkdir(filepath.Join(root, "directory.json"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := run("skill", "generate", "--catalog", "directory.json", "--output", "o"); code != 1 || !strings.Contains(stderr, "read catalog") {
+		t.Fatalf("generate(directory catalog) = %d, %q", code, stderr)
+	}
 	if err := os.WriteFile(filepath.Join(root, "bad.json"), []byte(`{"view":"engineering"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}

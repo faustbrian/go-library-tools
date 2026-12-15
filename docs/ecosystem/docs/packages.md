@@ -2,7 +2,9 @@
 
 [Documentation map](index.md)
 
-The [generated consumer catalog](../catalog-consumer.md) is the authoritative
+Choose modules from the [current consumer catalog](../current/catalog-consumer.md),
+which lists each module's latest published major and version. The frozen
+[compatibility cohort catalog](../catalog-consumer.md) is the authoritative
 human-readable module inventory for the frozen compatibility cohort. Its
 [machine-readable companion](../catalog-consumer.json) records import paths,
 status, responsibility, non-goals, required and optional dependencies,

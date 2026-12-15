@@ -204,20 +204,30 @@ func packageTable(rows []row) []byte {
 }
 
 // Write replaces the skill files under directory, creating it as needed. It
-// writes only the rendered paths and leaves other files untouched.
+// writes only the rendered paths, confined to directory, and leaves other
+// files untouched.
 func Write(directory string, files []File) error {
+	var root *os.Root
+	err := os.MkdirAll(directory, 0o750)
+	if err == nil {
+		root, err = os.OpenRoot(directory)
+	}
+	if err != nil {
+		return fmt.Errorf("skill: create %s: %w", directory, err)
+	}
+	defer func() { _ = root.Close() }()
 	for _, file := range files {
-		target := filepath.Join(directory, filepath.FromSlash(file.Path))
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return fmt.Errorf("skill: create %s: %w", filepath.Dir(target), err)
-		}
+		target := filepath.FromSlash(file.Path)
 		// Chmod applies the exact mode to an existing file and under any umask.
-		err := os.WriteFile(target, file.Content, file.Mode)
+		err = root.MkdirAll(filepath.Dir(target), 0o750)
 		if err == nil {
-			err = os.Chmod(target, file.Mode)
+			err = root.WriteFile(target, file.Content, file.Mode)
+		}
+		if err == nil {
+			err = root.Chmod(target, file.Mode)
 		}
 		if err != nil {
-			return fmt.Errorf("skill: write %s: %w", target, err)
+			return fmt.Errorf("skill: write %s: %w", filepath.Join(directory, target), err)
 		}
 	}
 	return nil
@@ -226,15 +236,20 @@ func Write(directory string, files []File) error {
 // Check reports ErrStale, naming every differing path, when the files under
 // directory do not match files byte for byte or the script is not executable.
 func Check(directory string, files []File) error {
+	root, err := os.OpenRoot(directory)
+	if err != nil {
+		return fmt.Errorf("%w: %s is missing; run golib skill generate", ErrStale, directory)
+	}
+	defer func() { _ = root.Close() }()
 	var stale []string
 	for _, file := range files {
-		target := filepath.Join(directory, filepath.FromSlash(file.Path))
-		content, err := os.ReadFile(target)
+		target := filepath.FromSlash(file.Path)
+		content, err := root.ReadFile(target)
 		if err != nil || !bytes.Equal(content, file.Content) {
 			stale = append(stale, file.Path)
 			continue
 		}
-		info, err := os.Stat(target)
+		info, err := root.Stat(target)
 		if err != nil || info.Mode().Perm()&0o111 != file.Mode.Perm()&0o111 {
 			stale = append(stale, file.Path)
 		}

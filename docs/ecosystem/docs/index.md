@@ -28,7 +28,8 @@ ownership, not import layers or a shared release train.
   [operations](operations/index.md), [contribution](contributing.md).
 - [Comparisons](comparisons/index.md), [benchmark interpretation](comparisons/performance.md),
   [limitations](limitations.md), [status](status.md), [versioning](versioning.md).
-- [Consumer catalog](../catalog-consumer.md), [engineering inventory](../catalog-engineering.md),
+- [Current consumer catalog](../current/catalog-consumer.md),
+  [compatibility cohort catalog](../catalog-consumer.md), [engineering inventory](../catalog-engineering.md),
   [compatibility set](../compatibility-sets.md), [security](../security/README.md).
 - [Catalog publication](catalog-publication.md), [documentation validation](validation.md) and
   [tooling documentation](../../README.md).

@@ -11,7 +11,11 @@ lockstep release train.
   errors, adapters, compatibility, and explicit composition.
 - [Cohesion v1 contract](../goals/cohesion-v1.md): current module, compatibility,
   composition, assurance, and evolution boundaries.
-- [Consumer catalog](../catalog-consumer.md): active and deprecated public modules
+- [Current consumer catalog](../current/catalog-consumer.md): every installable
+  module at its latest published major and version; see
+  [the current catalog](#the-current-catalog).
+- [Consumer catalog](../catalog-consumer.md): the frozen compatibility cohort's
+  active and deprecated public modules
   organized by capability and intended adoption boundary.
 - [Engineering catalog](../catalog-engineering.md): complete repository-owned
   module and package inventory for maintainers.
@@ -23,6 +27,28 @@ lockstep release train.
   material exceptions, migrations, and removal conditions.
 - [Release process](../../release.md): milestone validation, native consumer
   matrix, immutable assets, and rollback boundary.
+
+## The current catalog
+
+The milestone catalogs above stay frozen to the reviewed source lock, because
+the published compatibility set must list exactly their active modules.
+`tools/catalog/current.py generate --golib BINARY` derives a separate
+[current consumer catalog](../current/catalog-consumer.md) instead. For every
+repository in the source lock, it finds the highest `/vN` major with a
+published release on the public Go proxy, checks out that tag's commit,
+renders its projection with the supplied `golib`, replaces each releasable
+module's manifest version with its latest published tag, drops modules that
+have never been released, and aggregates the result. It is a selection aid,
+not a verified compatibility set.
+
+`tools/catalog/current.py check` fails when any module in the current catalog
+lists a major older than the latest published tag for its path. It reads the
+proxy, so the scheduled
+[catalog freshness workflow](../../../.github/workflows/catalog-freshness.yml)
+runs it instead of the pull-request gate. Regenerate the current catalog and
+the [using-golib skill](../../using-golib-skill.md) when it fails.
+
+## Milestone publication
 
 At an ecosystem milestone, the reviewed repository revisions and adopted
 tooling identities are declared in
