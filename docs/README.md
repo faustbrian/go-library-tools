@@ -16,6 +16,8 @@
 - [Service fixtures](services.md): supported services and lifecycle safety.
 - [Reusable workflows](workflows.md): immutable CI consumption.
 - [Consumer inventory](consumers.md): maintained repositories and bounded upgrades.
+- [using-golib skill](using-golib-skill.md): version-matched golib docs for
+  coding tools in consuming applications.
 - [Migration](migration.md): replacing copied `.golib` automation.
 - [Compatibility rehearsals](parity.md): content-identical legacy comparisons.
 - [Performance rehearsals](performance.md): reproducible legacy comparisons and raw results.

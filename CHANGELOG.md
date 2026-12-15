@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Added
+
+- Add `golib skill generate` and `golib skill check`, which render the
+  `using-golib` agent skill for applications that consume golib modules from
+  the consumer catalog, and check in the generated skill under
+  `skills/using-golib`. Its `golib-docs` script resolves the README and
+  `docs/` of the exact module versions an application's `go.mod` selects.
+  See [the skill guide](docs/using-golib-skill.md).
+
 ## 2.8.0 - 2026-12-15
 
 Recorded as a prepared release candidate on this date; public availability
