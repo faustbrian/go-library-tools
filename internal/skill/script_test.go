@@ -57,8 +57,7 @@ func runScript(t *testing.T, workdir string, args ...string) (string, string, in
 	command.Stdout, command.Stderr = &stdout, &stderr
 	err = command.Run()
 	code := 0
-	var exitError *exec.ExitError
-	if errors.As(err, &exitError) {
+	if exitError, ok := errors.AsType[*exec.ExitError](err); ok {
 		code = exitError.ExitCode()
 	} else if err != nil {
 		t.Fatal(err)
