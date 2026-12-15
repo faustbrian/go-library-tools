@@ -86,9 +86,9 @@ func TestLintFloorContainsMonoFloorStrictExhaustiveSumTypesAndNilAway(t *testing
 	if document.Version != "2" || document.Linters.Default != "none" || len(document.Linters.Disable) != 0 {
 		t.Fatalf("floor must be an explicit v2 linter list: %+v", document.Linters)
 	}
-	// The Mono fleet floor in shipitfi/mono tools/go/golangci.yml.
-	mono := []string{"bodyclose", "contextcheck", "errcheck", "errorlint", "gosec", "govet", "ineffassign", "noctx", "nolintlint", "staticcheck", "unused"}
-	for _, linter := range append(mono, "exhaustive", "gochecksumtype", "nilaway") {
+	// The application fleet floor.
+	fleet := []string{"bodyclose", "contextcheck", "errcheck", "errorlint", "gosec", "govet", "ineffassign", "noctx", "nolintlint", "staticcheck", "unused"}
+	for _, linter := range append(fleet, "exhaustive", "gochecksumtype", "nilaway") {
 		if !slices.Contains(document.Linters.Enable, linter) {
 			t.Errorf("floor does not enable %s", linter)
 		}
@@ -127,7 +127,7 @@ func TestLintFloorContainsMonoFloorStrictExhaustiveSumTypesAndNilAway(t *testing
 		case rule.Path == "" && rule.Text == `is unused for linter "nilaway"$` && slices.Equal(rule.Linters, []string{"nolintlint"}):
 			nilawayDirectiveRule = true
 		default:
-			t.Errorf("unexpected exclusion beyond the Mono test-file rule and the NilAway directive rule: %+v", rule)
+			t.Errorf("unexpected exclusion beyond the fleet test-file rule and the NilAway directive rule: %+v", rule)
 		}
 	}
 	if !monoTestRule || !nilawayDirectiveRule || len(document.Linters.Exclusions.Rules) != 2 {

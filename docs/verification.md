@@ -204,9 +204,9 @@ closed.
 Every module whose `lint` gate is enabled also runs one canonical floor,
 embedded in `golib` at
 [`internal/gates/policy/golangci-floor.yml`](../internal/gates/policy/golangci-floor.yml).
-It contains the Mono fleet floor (bodyclose, contextcheck, errcheck, errorlint,
-gosec, govet with every analyzer except fieldalignment and shadow, ineffassign,
-noctx, nolintlint, staticcheck and unused), strict `exhaustive`
+It contains the application fleet floor (bodyclose, contextcheck, errcheck,
+errorlint, gosec, govet with every analyzer except fieldalignment and shadow,
+ineffassign, noctx, nolintlint, staticcheck and unused), strict `exhaustive`
 (`default-signifies-exhaustive: false` for switches and maps), strict
 `gochecksumtype` (a type switch over a `//sumtype:decl` sealed interface must
 name every variant; a `default` branch does not count) and NilAway.
@@ -233,11 +233,12 @@ unused directives are still reported. The tradeoff is that a stale
 `//nolint:nilaway` directive is not reported. A module adopts or updates the floor by moving its pinned
 `tool_version` with `golib upgrade`. Fix findings in code; the floor has no
 baseline, new-issue filter or path exclusion. Its only exclusions are the
-Mono rule that skips bodyclose, errcheck and gosec in `_test.go` files and the
+fleet rule that skips bodyclose, errcheck and gosec in `_test.go` files and the
 NilAway directive rule below.
 
 NilAway runs as the golangci-lint module plugin, scoped with `include-pkgs` to
 the checked module's import path. `golib` builds golangci-lint
-`v2.14.0` with NilAway `v0.0.0-20260918162853-acb8859b9031`, the pair the Mono
-applications pin, from a checksum-verified module graph in task-owned scratch
-instead of `golangci-lint custom`, which clones golangci-lint by mutable tag.
+`v2.14.0` with NilAway `v0.0.0-20260918162853-acb8859b9031`, the pair the
+application fleet pins, from a checksum-verified module graph in task-owned
+scratch instead of `golangci-lint custom`, which clones golangci-lint by
+mutable tag.
