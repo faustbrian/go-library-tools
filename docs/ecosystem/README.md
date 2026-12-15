@@ -42,8 +42,11 @@ API docs and pkg.go.dev links remain with the owning module.
 | Domain utilities | Time/calendar/geography/localization, numerical values and other domain owners |
 | Tooling | Repository validation, release integrity and engineering fixtures |
 
-The [consumer catalog](catalog-consumer.md) supplies each installable module's
-purpose, status, path and version; the [selection guide](docs/choosing-packages.md)
+The [current consumer catalog](current/catalog-consumer.md) supplies each
+installable module's purpose, status, path and latest published version,
+regenerated from release tags across `/vN` majors. The frozen
+[compatibility cohort catalog](catalog-consumer.md) lists the versions verified
+together in the published compatibility set; the [selection guide](docs/choosing-packages.md)
 explains alternatives and deliberate non-goals. Families are ownership groups,
 not import layers. The [engineering inventory](catalog-engineering.md) also
 contains planned work and non-production fixtures; it is not an install list.

@@ -66,6 +66,7 @@ Usage:
   golib docs check --local
   golib docs check --navigation
   golib source-docs <inventory|check> [--json]
+  golib skill <generate|check> --catalog <file> --output <directory>
 	golib services cycle [--module <directory>]
   golib release check [--all|--module <directory>]
   golib release dry-run [--all|--module <directory>]
@@ -120,6 +121,10 @@ func executeContext(ctx context.Context, args []string, workingDirectory string,
 	}
 	if len(args) >= 2 && args[0] == "release" && (args[1] == "package" || args[1] == "archive-check") {
 		return executeBinaryRelease(ctx, args[1:], stdout, stderr)
+	}
+	if args[0] == "skill" {
+		// The consumer skill renders only from its explicit catalog input.
+		return executeSkill(args[1:], workingDirectory, stdout, stderr)
 	}
 	if args[0] == "source-docs" {
 		// Comment inspection consumes Git-tracked source, not framework policy.

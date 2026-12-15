@@ -256,6 +256,18 @@
     },
     {
       "module_directory": ".",
+      "directory": "internal/skill",
+      "name": "skill",
+      "import_path": "github.com/faustbrian/go-library-tools/v2/internal/skill",
+      "kind": "internal",
+      "production": true,
+      "executable": true,
+      "coverage_required": true,
+      "build_required": true,
+      "build_tags": []
+    },
+    {
+      "module_directory": ".",
       "directory": "internal/upgrade",
       "name": "upgrade",
       "import_path": "github.com/faustbrian/go-library-tools/v2/internal/upgrade",

@@ -87,6 +87,13 @@ Core commands:
   strict `.golib.yaml` tool version and checksum-set digest match its locked
   consumer identity. The single typed release-source entry has no prior-release
   pin because its exact commit is resolved from the release tag.
+- `golib skill generate --catalog FILE --output DIRECTORY` renders the
+  [using-golib skill](using-golib-skill.md) for consuming applications from a
+  consumer catalog: `SKILL.md`, a task to module table and the `golib-docs`
+  module-cache lookup script. It writes only those three files.
+  `golib skill check` with the same arguments renders in memory and fails when
+  any checked-in file differs or the script is not executable. The catalog is
+  bounded to 64 MiB.
 - `golib repository check` validates standalone repository structure.
 - `golib specification check [--online]` discovers specification-backed
   modules, validates each module's decision register, conformance matrix,

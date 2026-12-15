@@ -109,6 +109,6 @@ examples into a newer major and assume their construction or types still match.
 
 ## Next steps
 
-Choose modules in the [consumer catalog](../../catalog-consumer.md), inspect
+Choose modules in the [current consumer catalog](../../current/catalog-consumer.md), inspect
 [compatibility and rollback](../../compatibility-sets.md), then assign infrastructure
 owners using the [Kubernetes operator route](../operations/kubernetes.md).

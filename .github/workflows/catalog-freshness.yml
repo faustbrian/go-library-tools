@@ -1,0 +1,27 @@
+name: Current catalog freshness
+
+# Reads the public Go module proxy, so it runs on a schedule or by hand and
+# never gates a pull request on network availability.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-freshness
+  cancel-in-progress: false
+
+jobs:
+  freshness:
+    name: Listed majors match the latest tags
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the current consumer catalog against the Go module proxy
+        run: python3 tools/catalog/current.py check

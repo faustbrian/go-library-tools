@@ -11,7 +11,11 @@ lockstep release train.
   errors, adapters, compatibility, and explicit composition.
 - [Cohesion v1 contract](../goals/cohesion-v1.md): current module, compatibility,
   composition, assurance, and evolution boundaries.
-- [Consumer catalog](../catalog-consumer.md): active and deprecated public modules
+- [Current consumer catalog](../current/catalog-consumer.md): every installable
+  module at its latest published major and version; see
+  [the current catalog](#the-current-catalog).
+- [Consumer catalog](../catalog-consumer.md): the frozen compatibility cohort's
+  active and deprecated public modules
   organized by capability and intended adoption boundary.
 - [Engineering catalog](../catalog-engineering.md): complete repository-owned
   module and package inventory for maintainers.
@@ -23,6 +27,36 @@ lockstep release train.
   material exceptions, migrations, and removal conditions.
 - [Release process](../../release.md): milestone validation, native consumer
   matrix, immutable assets, and rollback boundary.
+
+## The current catalog
+
+The milestone catalogs above stay frozen to the reviewed source lock, because
+the published compatibility set must list exactly their active modules.
+`tools/catalog/current.py generate --golib BINARY` derives a separate
+[current consumer catalog](../current/catalog-consumer.md) instead. For every
+repository in the source lock, it finds the highest `/vN` major with a
+published release on the public Go proxy, checks out that tag's commit,
+renders its projection with the supplied `golib`, and binds each releasable
+module to the highest major with a published, non-retracted release:
+re-pointing its path when that major differs from the manifest, listing a
+published module still marked planned as active, and dropping modules never
+released under any major. Selection references (`optional_owned_dependencies`,
+`adapters`, `companions`) are aligned to the listed majors before
+aggregation. Generation reports every re-point, activation and drop, and
+fails when a source repository with a published root release is missing from
+the result. The current catalog is a selection aid, not a verified
+compatibility set.
+
+`tools/catalog/current.py check` fails when any module in the current catalog
+lists a major older than the latest published tag for its path, or when a
+repository in the source lock has a published root release that the catalog
+does not list. Proxy reads retry timeouts, rate limits and server errors. It reads the
+proxy, so the scheduled
+[catalog freshness workflow](../../../.github/workflows/catalog-freshness.yml)
+runs it instead of the pull-request gate. Regenerate the current catalog and
+the [using-golib skill](../../using-golib-skill.md) when it fails.
+
+## Milestone publication
 
 At an ecosystem milestone, the reviewed repository revisions and adopted
 tooling identities are declared in
