@@ -1,6 +1,7 @@
 package skill_test
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -49,14 +50,15 @@ func runScript(t *testing.T, workdir string, args ...string) (string, string, in
 	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(fakeGo), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	command := exec.Command(filepath.Join(root, "skill", "scripts", "golib-docs"), args...)
+	command := exec.CommandContext(t.Context(), filepath.Join(root, "skill", "scripts", "golib-docs"), args...)
 	command.Dir = workdir
 	command.Env = []string{"PATH=" + bin + ":/usr/bin:/bin", "CACHE=" + workdir + "/cache"}
 	var stdout, stderr strings.Builder
 	command.Stdout, command.Stderr = &stdout, &stderr
 	err = command.Run()
 	code := 0
-	if exitError, ok := err.(*exec.ExitError); ok {
+	var exitError *exec.ExitError
+	if errors.As(err, &exitError) {
 		code = exitError.ExitCode()
 	} else if err != nil {
 		t.Fatal(err)
