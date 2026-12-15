@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 2.8.0 - 2026-12-15
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.8.0 tag and release.
+
 ### Changed
 
 - Add strict `gochecksumtype` to the lint floor: a type switch over an
