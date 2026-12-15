@@ -12,6 +12,12 @@ All notable changes to this project are documented in this file.
   declarations get no new findings. See
   [Verification](docs/verification.md#lint-floor).
 
+### Fixed
+
+- Build and attribute releases with Go 1.27.5 to address GO-2026-7038 in
+  `encoding/json` and GO-2026-7049, GO-2026-7051 and GO-2026-7052 in
+  `net/http`. The module language minimum is unchanged.
+
 ## 2.7.0 - 2026-12-02
 
 Recorded as a prepared release candidate on this date; public availability

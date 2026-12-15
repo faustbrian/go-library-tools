@@ -52,7 +52,7 @@ import (
 )
 
 func main() {
-	info := commands.BuildInfo{Version: ` + version + `, Commit: "golib", Date: "(pinned)", GoVersion: "go1.27.4"}
+	info := commands.BuildInfo{Version: ` + version + `, Commit: "golib", Date: "(pinned)", GoVersion: "go1.27.5"}
 	if err := commands.Execute(info); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "The command is terminated due to an error: %v\n", err)
 		os.Exit(exitcodes.Failure)
