@@ -184,9 +184,21 @@ cp go.sum "${REHEARSAL_TOOL_SUM_CAPTURE}"
 		t.Fatalf("source-comparable checksums were not restored:\n%s", after)
 	}
 
-	wrapper.Env = append(wrapper.Env, "REHEARSAL_FAILURE=1")
-	if output, err := wrapper.CombinedOutput(); err == nil {
+	// A Cmd runs only once, so the failure rehearsal needs its own Cmd. The
+	// removed capture proves the failing command actually ran.
+	if err := os.Remove(capture); err != nil {
+		t.Fatal(err)
+	}
+	failing := exec.CommandContext(t.Context(), wrapperPath, "rehearsal-command")
+	failing.Dir = wrapper.Dir
+	failing.Env = append(slices.Clone(wrapper.Env), "REHEARSAL_FAILURE=1")
+	if output, err := failing.CombinedOutput(); err == nil {
 		t.Fatalf("failing dependency command unexpectedly passed:\n%s", output)
+	} else if exit := new(exec.ExitError); !errors.As(err, &exit) || exit.ExitCode() != 23 {
+		t.Fatalf("failing dependency command error = %v, want exit 23\n%s", err, output)
+	}
+	if duringFailure := readRehearsalFile(t, capture); !strings.Contains(duringFailure, "h1:current-local") {
+		t.Fatalf("failing dependency command did not see refreshed checksums:\n%s", duringFailure)
 	}
 	afterFailure := readRehearsalFile(t, activeSum)
 	if afterFailure != after {
