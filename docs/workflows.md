@@ -459,7 +459,7 @@ requests there, and pull requests it opened would not run CI. This repository
 and go-library-assurance pin the producer Go version in release attribution,
 tool code and pinned tooling scripts, so they are skipped and bumped by hand.
 
-Own tooling builds and CI select Go 1.27.4 from `.go-version`; the module
+Own tooling builds and CI select Go 1.27.5 from `.go-version`; the module
 language floor remains Go 1.27.0. Producer-Go or shared consumer-input changes
 select the existing native compatibility-consumer matrix without republishing
 the historical Go 1.27.0 compatibility cohort or relabeling its observations.
