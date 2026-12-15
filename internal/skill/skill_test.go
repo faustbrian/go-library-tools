@@ -164,7 +164,7 @@ func TestWriteAndCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = skill.Check(directory, files)
-	if !errors.Is(err, skill.ErrStale) || !strings.Contains(err.Error(), "references/packages.md, scripts/golib-docs") {
+	if err == nil || !errors.Is(err, skill.ErrStale) || !strings.Contains(err.Error(), "references/packages.md, scripts/golib-docs") {
 		t.Fatalf("Check(edited) error = %v", err)
 	}
 
