@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Added
+
+- Add a `valkey-tls` service fixture: a TLS-only, password-protected Valkey
+  primary and one replica that follows it over TLS, trusting a CA generated
+  for each lease. The certificate names only `localhost`, so consumers can
+  prove server-name verification, and the primary allows `DEBUG RESTART` for
+  in-place restart tests. See [Service Fixtures](docs/services.md#tls-valkey).
+
 ## 2.9.1 - 2026-12-16
 
 Recorded as a prepared release candidate on this date; public availability
