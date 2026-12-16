@@ -545,9 +545,11 @@ func fuzzSmokeContextIdentity(module inventory.Module, step config.Step) string 
 // Compile once per native package context, without running TestMain, seeds or
 // fuzz functions. The selected graph is also the authority for the runtime cwd
 // and compiler PATH that cmd/go normally supplies to its test subprocess.
+// Compilation is bounded only by the caller's preparation deadline: a cold
+// race-instrumented compile of one large package can take more than two
+// minutes on a hosted runner, and a per-compile cap would only fail it sooner
+// without lowering the five-minute worst case.
 func (runner Runner) prepareFuzzSmoke(ctx context.Context, target fuzzSmokeTarget, scratch string) (*preparedFuzzSmoke, error) {
-	ctx, cancel := context.WithTimeout(ctx, fuzzSmokeStepBudget)
-	defer cancel()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

@@ -478,6 +478,10 @@ func TestFuzzSmokePreparesSelectedContextsBeforeActiveBudget(t *testing.T) {
 		}
 		if command.Name == "go" && slices.Contains(command.Args, "-c") {
 			compiled++
+			deadline, ok := ctx.Deadline()
+			if !ok || time.Until(deadline) <= 4*time.Minute || time.Until(deadline) > 5*time.Minute {
+				t.Error("compilation must run under the five-minute preparation deadline")
+			}
 			index := slices.Index(command.Args, "-o")
 			if index < 0 || index+1 >= len(command.Args) {
 				t.Fatal("compile output is not owned")
@@ -695,5 +699,36 @@ func TestFuzzSmokePreparationFailureCancellationAndServiceCleanup(t *testing.T) 
 				t.Fatal("preparation binary or corpus scratch survived a phase outcome")
 			}
 		})
+	}
+}
+
+func TestFuzzSmokeCompilationUsesThePreparationDeadline(t *testing.T) {
+	root := t.TempDir()
+	var compileDeadline time.Time
+	runner := Runner{Root: root, Output: &bytes.Buffer{}}
+	runner.Executor = workspaceExecutor{directory: t.TempDir(), run: func(ctx context.Context, command Command) error {
+		if command.Name != "go" || !slices.Contains(command.Args, "-c") {
+			t.Fatal("preparation ran something other than compilation", command.Args)
+		}
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			t.Fatal("compilation has no deadline")
+		}
+		compileDeadline = deadline
+		output := command.Args[slices.Index(command.Args, "-o")+1]
+		return os.WriteFile(output, []byte("binary"), 0o700)
+	}}
+	preparation, cancel := context.WithTimeout(t.Context(), fuzzSmokePreparationBudget)
+	defer cancel()
+	want, _ := preparation.Deadline()
+	module := inventory.Module{Directory: ".", ModulePath: "example"}
+	step := config.Step{Type: "go-test", Packages: []string{"."}, Fuzz: "^FuzzExample$"}
+	if _, err := runner.prepareFuzzSmoke(preparation, fuzzSmokeTarget{module: module, step: step, packageDirectory: root}, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	// A large race-instrumented package may need more than one step budget;
+	// only the shared preparation ceiling bounds its compilation.
+	if !compileDeadline.Equal(want) {
+		t.Fatalf("compilation deadline = %s, want the preparation deadline %s", compileDeadline, want)
 	}
 }

@@ -174,7 +174,8 @@ instrumented preparation, with one binary per selected package/tags/race context
 No tests or fuzz functions execute during preparation. A separate, unchanged
 three-minute ceiling then covers service readiness, binary target discovery and
 active execution, with two seconds of fuzz work, two workers and a 15-second native
-test timeout. Each compilation or target is also bounded to two minutes. Both
+test timeout. Each target is also bounded to two minutes; compilation is bounded
+only by the preparation ceiling. Both
 phase durations are reported; the combined preparation/execution ceiling is eight
 minutes after ordinary local checks, within the job ceiling. Existing service lease
 cleanup retains its separate 30-second timeout after success or failure. Earlier
