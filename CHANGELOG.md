@@ -19,6 +19,16 @@ All notable changes to this project are documented in this file.
   catalog stays frozen as the compatibility cohort catalog, and the ecosystem
   guides now point consumers at the current one.
 
+### Fixed
+
+- The secrets gate no longer needs a policy entry for each new decision
+  digest. One rule accepts a `generic-api-key` match in a `CHANGELOG.md`
+  (root or module) only when the match is exactly a decision digest record:
+  an uppercase decision ID, `-DEC-`, three digits, `sha256:` and 64 lowercase
+  hex digits. A key-shaped value on the same line or elsewhere in the file,
+  or a digest record in any other file, still fails. The per-digest Password,
+  Authentication, JSONAPI and OpenAPI changelog entries are removed.
+
 ## 2.8.0 - 2026-12-15
 
 Recorded as a prepared release candidate on this date; public availability
