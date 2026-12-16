@@ -2050,7 +2050,7 @@ func releaseNativeEvidence(t *testing.T, sha, prHead, other, defect string) stri
 
 func releaseSecurityDocuments(t *testing.T, revision string) ([]byte, []byte) {
 	t.Helper()
-	names := []string{"codeql", "dependency-review", "go-vet", "gosec", "govulncheck", "license", "owned-analysis", "secret-current-tree", "secret-history", "staticcheck", "workflow-analysis"}
+	names := []string{"codeql", "dependency-review", "go-vet", "gosec", "govulncheck", "license", "lint-floor", "owned-analysis", "secret-current-tree", "secret-history", "workflow-analysis"}
 	scanners := make([]map[string]any, 0, len(names))
 	for _, name := range names {
 		scanners = append(scanners, map[string]any{
