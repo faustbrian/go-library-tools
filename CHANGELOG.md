@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 2.9.1 - 2026-12-16
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.9.1 tag and release.
+
 ### Changed
 
 - Pin glippy v1.14.0 for the lint floor. `nil-flow` now reports a map or
