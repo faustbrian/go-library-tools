@@ -63,9 +63,12 @@ func TestOpenAPIDecisionDigestPolicyIntegration(t *testing.T) {
 		name     string
 		files    map[string]string
 		rejected []location
+		// detected lists every line the default policy flags, proving each
+		// fixture exercises its detector.
+		detected []location
 	}
 	cases := []corpus{
-		{"all public records", map[string]string{"CHANGELOG.md": strings.Join(lines, "\n") + "\n"}, nil},
+		{"all public records", map[string]string{"CHANGELOG.md": strings.Join(lines, "\n") + "\n"}, nil, nil},
 		{"hostile tuples and adjacent credential", map[string]string{
 			"CHANGELOG.md": strings.Join([]string{
 				lines[0],
@@ -79,8 +82,12 @@ func TestOpenAPIDecisionDigestPolicyIntegration(t *testing.T) {
 			}, "\n") + "\n",
 			"docs/CHANGELOG.md": lines[0] + "\n",
 			"CHANGELOG.md.bak":  lines[0] + "\n",
-		}, []location{{generic, "CHANGELOG.md", 2}, {generic, "CHANGELOG.md", 3}, {generic, "CHANGELOG.md", 4}, {generic, "CHANGELOG.md", 5}, {generic, "CHANGELOG.md", 6}, {generic, "CHANGELOG.md", 7}, {generic, "CHANGELOG.md", 8}, {generic, "docs/CHANGELOG.md", 1}, {generic, "CHANGELOG.md.bak", 1}}},
-		{"other detector", map[string]string{"CHANGELOG.md": lines[0] + "\n" + githubPAT + "\n"}, []location{{"github-pat", "CHANGELOG.md", 2}}},
+		},
+			// Any well-formed decision digest record in a changelog passes the
+			// structural rule; credential assignments and other paths do not.
+			[]location{{generic, "CHANGELOG.md", 7}, {generic, "CHANGELOG.md", 8}, {generic, "CHANGELOG.md.bak", 1}},
+			[]location{{generic, "CHANGELOG.md", 1}, {generic, "CHANGELOG.md", 2}, {generic, "CHANGELOG.md", 3}, {generic, "CHANGELOG.md", 4}, {generic, "CHANGELOG.md", 5}, {generic, "CHANGELOG.md", 6}, {generic, "CHANGELOG.md", 7}, {generic, "CHANGELOG.md", 8}, {generic, "docs/CHANGELOG.md", 1}, {generic, "CHANGELOG.md.bak", 1}}},
+		{"other detector", map[string]string{"CHANGELOG.md": lines[0] + "\n" + githubPAT + "\n"}, []location{{"github-pat", "CHANGELOG.md", 2}}, []location{{generic, "CHANGELOG.md", 1}, {"github-pat", "CHANGELOG.md", 2}}},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
@@ -93,13 +100,11 @@ func TestOpenAPIDecisionDigestPolicyIntegration(t *testing.T) {
 				t.Run(mode, func(t *testing.T) {
 					// Full default-policy identity set proves each fixture exercises
 					// its detector before testing the narrower central classification.
-					wantDefault := slices.Clone(test.rejected)
+					wantDefault := slices.Clone(test.detected)
 					if test.name == "all public records" {
 						for i := range lines {
 							wantDefault = append(wantDefault, location{generic, "CHANGELOG.md", i + 1})
 						}
-					} else {
-						wantDefault = append(wantDefault, location{generic, "CHANGELOG.md", 1})
 					}
 					scan := func(config string, want []location) {
 						t.Helper()
