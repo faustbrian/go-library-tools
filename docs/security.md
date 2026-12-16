@@ -142,7 +142,10 @@ configuration are disabled (`GIT_CONFIG_GLOBAL=/dev/null`,
 system attributes are disabled (`GIT_ATTR_NOSYSTEM=1`); `GIT_DIFF_OPTS` is
 empty; and `GIT_TEMPLATE_DIR` is an empty task-owned directory. The history
 snapshot is created from that same empty template, so it carries no copied
-config or attributes. A local scan therefore ignores personal and system Git
+config or attributes, and its own bundle, init and fetch commands run with the
+same configuration isolation (dropped `GIT_*` variables, empty `HOME` and
+`XDG_CONFIG_HOME`, no personal, system or command-scope configuration), so
+settings such as `url.insteadOf` cannot change the snapshot either. A local scan therefore ignores personal and system Git
 configuration, attributes (including the XDG default
 `~/.config/git/attributes`), templates and command-scope configuration, such
 as log formats, `log.showRoot`, `core.bigFileThreshold` or an attributes file

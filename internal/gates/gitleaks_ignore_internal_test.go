@@ -524,12 +524,15 @@ func TestGitleaksScannerIsolatedFromCallerGitConfiguration(t *testing.T) {
 			base := commit()
 			write("README.md", "head\n")
 			commit()
-			var builds, scans []Command
+			var builds, scans, snapshot []Command
 			var template string
 			runner := Runner{Root: root, Executor: workspaceExecutor{directory: t.TempDir(), emptySourceInventory: true, run: func(ctx context.Context, command Command) error {
 				if command.Name == "git" {
 					if len(command.Args) > 2 && command.Args[0] == "init" {
 						template, _ = strings.CutPrefix(command.Args[2], "--template=")
+					}
+					if slices.Contains(command.Args, "bundle") || slices.Contains(command.Args, "init") || slices.Contains(command.Args, "fetch") {
+						snapshot = append(snapshot, command)
 					}
 					return runFixtureGit(ctx, command)
 				}
@@ -581,6 +584,18 @@ func TestGitleaksScannerIsolatedFromCallerGitConfiguration(t *testing.T) {
 			}
 			if builds[0].isolatedGit {
 				t.Fatal("scanner build dropped the caller's Git environment")
+			}
+			snapshotWant := map[string]string{
+				"HOME": home, "XDG_CONFIG_HOME": home, "GIT_CONFIG_GLOBAL": os.DevNull,
+				"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_COUNT": "0", "GIT_CONFIG_PARAMETERS": "",
+			}
+			if len(snapshot) != 3 {
+				t.Fatalf("snapshot bundle, init and fetch commands = %d", len(snapshot))
+			}
+			for _, command := range snapshot {
+				if !maps.Equal(command.Env, snapshotWant) || !command.isolatedGit {
+					t.Fatalf("snapshot %q environment = %v (isolated %t), want %v", command.Args, command.Env, command.isolatedGit, snapshotWant)
+				}
 			}
 			var options []string
 			for _, argument := range scans[0].Args {

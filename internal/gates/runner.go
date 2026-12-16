@@ -802,6 +802,17 @@ const gitleaksLogFormatOptions = "--root --pretty=medium --date=default --no-dec
 // repository is created from the same empty template, so it carries no copied
 // config or attributes.
 func gitleaksScannerEnvironment(template, home string) map[string]string {
+	environment := gitleaksSnapshotEnvironment(home)
+	environment["GIT_ATTR_NOSYSTEM"] = "1"
+	environment["GIT_DIFF_OPTS"] = ""
+	environment["GIT_TEMPLATE_DIR"] = template
+	return environment
+}
+
+// gitleaksSnapshotEnvironment is the configuration isolation the history
+// snapshot's own bundle, init, fetch and object checks also use, so caller
+// settings such as url.insteadOf or fetch options cannot change the snapshot.
+func gitleaksSnapshotEnvironment(home string) map[string]string {
 	return map[string]string{
 		"HOME":                  home,
 		"XDG_CONFIG_HOME":       home,
@@ -809,9 +820,6 @@ func gitleaksScannerEnvironment(template, home string) map[string]string {
 		"GIT_CONFIG_NOSYSTEM":   "1",
 		"GIT_CONFIG_COUNT":      "0",
 		"GIT_CONFIG_PARAMETERS": "",
-		"GIT_ATTR_NOSYSTEM":     "1",
-		"GIT_DIFF_OPTS":         "",
-		"GIT_TEMPLATE_DIR":      template,
 	}
 }
 

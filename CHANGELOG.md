@@ -47,7 +47,9 @@ All notable changes to this project are documented in this file.
   are dropped, `HOME` and `XDG_CONFIG_HOME` point at an empty directory,
   and personal, system and command-scope configuration, system and XDG
   default attributes, `GIT_DIFF_OPTS` and init templates are disabled. The
-  history snapshot is created from an empty template. A local scan
+  history snapshot is created from an empty template, and its own bundle,
+  init and fetch commands run with the same configuration isolation. A
+  local scan
   therefore ignores personal and system Git configuration, attributes,
   templates and command-scope configuration that could drop findings, the
   root commit or commit attribution, while the scanner's module download

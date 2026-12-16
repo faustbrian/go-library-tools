@@ -175,17 +175,17 @@ func (runner Runner) createGitleaksSourcesWithFiles(ctx context.Context, files g
 		bundleRef, fetchRef = "HEAD", "HEAD:refs/golib-source/head"
 		bundleArguments = append([]string{"--no-replace-objects", "-c", "core.fsmonitor=false"}, bundleArguments...)
 	}
-	err = runner.Executor.Run(ctx, Command{Name: "git", Args: append(bundleArguments, bundleRef), Dir: workspace.TemporaryDirectory(), Stdout: boundedBundle, Stderr: stderr, boundedScanner: true})
+	err = runner.Executor.Run(ctx, Command{Name: "git", Args: append(bundleArguments, bundleRef), Dir: workspace.TemporaryDirectory(), Env: gitleaksSnapshotEnvironment(sources.home), Stdout: boundedBundle, Stderr: stderr, boundedScanner: true, isolatedGit: true})
 	closeErr := bundle.Close()
 	if err != nil || closeErr != nil || ctx.Err() != nil || boundedBundle.didOverflow() || stderr.didOverflow() {
 		return gitleaksSources{}, nil, errors.Join(sourceCommandError{class: "bounded history bundle creation failed", cause: err}, ctx.Err(), cleanup())
 	}
 	commands := []Command{
-		{Name: "git", Args: []string{"init", "--quiet", "--template=" + sources.template, "--", sources.history}, Dir: workspace.TemporaryDirectory()},
+		{Name: "git", Args: []string{"init", "--quiet", "--template=" + sources.template, "--", sources.history}, Dir: workspace.TemporaryDirectory(), Env: gitleaksSnapshotEnvironment(sources.home)},
 		{Name: "git", Args: []string{
 			"-C", sources.history, "fetch", "--quiet", "--force", "--no-recurse-submodules",
 			historyBundle, fetchRef,
-		}, Dir: workspace.TemporaryDirectory()},
+		}, Dir: workspace.TemporaryDirectory(), Env: gitleaksSnapshotEnvironment(sources.home)},
 	}
 	for _, command := range commands {
 		if err := runner.runGitleaksSourceCommand(ctx, command); err != nil {
@@ -194,7 +194,7 @@ func (runner Runner) createGitleaksSourcesWithFiles(ctx context.Context, files g
 	}
 	if runner.secretChanges != nil {
 		for _, commit := range []string{runner.secretChanges.base, runner.secretChanges.head} {
-			if err := runner.runGitleaksSourceCommand(ctx, Command{Name: "git", Args: []string{"-C", sources.history, "cat-file", "-e", commit + "^{commit}"}, Dir: workspace.TemporaryDirectory()}); err != nil {
+			if err := runner.runGitleaksSourceCommand(ctx, Command{Name: "git", Args: []string{"-C", sources.history, "cat-file", "-e", commit + "^{commit}"}, Dir: workspace.TemporaryDirectory(), Env: gitleaksSnapshotEnvironment(sources.home)}); err != nil {
 				return gitleaksSources{}, nil, errors.Join(err, cleanup())
 			}
 		}
@@ -214,6 +214,7 @@ func (runner Runner) runGitleaksSourceCommand(ctx context.Context, command Comma
 	command.Stdout = stdout
 	command.Stderr = stderr
 	command.boundedScanner = true
+	command.isolatedGit = true
 	err := runner.Executor.Run(ctx, command)
 	if stdout.didOverflow() || stderr.didOverflow() {
 		err = errors.Join(err, fmt.Errorf("gitleaks history snapshot output exceeded %d bytes", maximumSecurityProcessOutput))
