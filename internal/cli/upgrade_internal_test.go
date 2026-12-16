@@ -47,7 +47,7 @@ func TestUpgradeApplyEnablesLintAndWritesEveryBaseline(t *testing.T) {
 	if err != nil || !bytes.Contains(manifest, []byte(`"gates":{"lint":true,"tests":true}`)) {
 		t.Fatalf("lint gate was not enabled: %s, %v", manifest, err)
 	}
-	want := [][]string{{root, "--generate-baseline=.glippy-baseline.json", "./..."}}
+	want := [][]string{{root, "--generate-baseline=.glippy-baseline.json", "./..."}, {root, "--reporter=text", "--color=never", "./..."}}
 	if !slices.EqualFunc(recorder.baseline, want, slices.Equal) {
 		t.Fatalf("baseline commands = %q", recorder.baseline)
 	}

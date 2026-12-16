@@ -110,10 +110,12 @@ func (runner Runner) lintFloor(ctx context.Context, output io.Writer, selected i
 }
 
 // LintBaselines writes each selected lint-enabled module's glippy baseline from
-// its current findings under the canonical floor. A fresh baseline makes the
-// floor pass and drops entries for findings that were fixed. glippy refuses to
-// write a baseline when a package fails to load or type-check, so a written
-// baseline covers the whole module.
+// its current findings under the canonical floor, then runs the floor against
+// it. A fresh baseline drops entries for findings that were fixed. glippy
+// refuses to write a baseline when a package does not load or type-check, but
+// a baseline never covers suppression problems, such as a directive without a
+// reason or an unused one, so the floor run is what proves the module passes
+// with the fresh baseline.
 func (runner Runner) LintBaselines(ctx context.Context, selection []string) (result error) {
 	modules, err := runner.selectModules(selection)
 	if err != nil {
@@ -130,7 +132,13 @@ func (runner Runner) LintBaselines(ctx context.Context, selection []string) (res
 		}
 		directory := filepath.Join(runner.Root, selected.Directory)
 		if err := announce(output, selected.Directory, "lint-baseline", func() error {
-			return runner.glippy(ctx, directory, "--generate-baseline="+lintBaselineFile, "./...")
+			if err := runner.glippy(ctx, directory, "--generate-baseline="+lintBaselineFile, "./..."); err != nil {
+				return err
+			}
+			if err := runner.glippy(ctx, directory, "--reporter=text", "--color=never", "./..."); err != nil {
+				return fmt.Errorf("fresh baseline does not pass the floor: %w", err)
+			}
+			return nil
 		}); err != nil {
 			return fmt.Errorf("%s lint-baseline: %w", selected.Directory, err)
 		}

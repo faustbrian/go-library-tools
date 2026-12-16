@@ -29,7 +29,7 @@ func (recorder *glippyRecorder) Run(_ context.Context, command gates.Command) er
 	return nil
 }
 
-func TestLintBaselineWritesTheSelectedModule(t *testing.T) {
+func TestLintBaselineWritesAndVerifiesTheSelectedModule(t *testing.T) {
 	root := internalFixture(t)
 	manifest := `{"schema_version":1,"repository":"example","go_version":"1.27.0","modules":[{"directory":".","module_path":"example","go_version":"1.27.0","kind":"public","releasable":true,"gates":{"lint":true},"packages":[]}]}`
 	if err := os.WriteFile(filepath.Join(root, "modules.json"), []byte(manifest), 0o600); err != nil {
@@ -43,7 +43,7 @@ func TestLintBaselineWritesTheSelectedModule(t *testing.T) {
 	if code := execute([]string{"lint", "baseline", "--module", "."}, root, &stdout, &stderr, factory); code != 0 {
 		t.Fatalf("lint baseline = %d, %q, %q", code, stdout.String(), stderr.String())
 	}
-	want := [][]string{{root, "--generate-baseline=.glippy-baseline.json", "./..."}}
+	want := [][]string{{root, "--generate-baseline=.glippy-baseline.json", "./..."}, {root, "--reporter=text", "--color=never", "./..."}}
 	if !slices.EqualFunc(recorder.baseline, want, slices.Equal) {
 		t.Fatalf("baseline commands = %q", recorder.baseline)
 	}
