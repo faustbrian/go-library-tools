@@ -93,8 +93,8 @@ A repository owns its own secret-scan false positives through a repository-root
 file, and the shared policy and rules stay unchanged. The file must be a
 regular file (not a symlink) of at most 1 MiB and 10,000 entries. Apart from
 blank lines and lines starting with `#`, every line must be an exact gitleaks
-v8 fingerprint. Paths must be clean, relative, slash-separated and free of glob
-characters; wildcards, path-only or rule-only lines, duplicates, surrounding
+v8 fingerprint. Paths must be clean, relative, slash-separated, printable,
+must not start with `#` and must be free of glob characters; wildcards, path-only or rule-only lines, duplicates, surrounding
 whitespace and any other content fail the gate before scanning, with a
 diagnostic that names only the line number. Both scans read the same validated
 entries with gitleaks' own matching:
@@ -105,7 +105,9 @@ entries with gitleaks' own matching:
   squash merge rewrites the commit that introduced the finding; reviewers
   should treat it as covering that location, not one value.
 - `<40-hex commit>:<path>:<rule-id>:<line>` is bound to one commit and
-  suppresses only that commit's history finding.
+  suppresses only that commit's history finding. Because gitleaks compares
+  fingerprints as text, it also matches a current-tree file literally named
+  `<commit>:<path>`.
 
 The validated entries are written to a task-owned ignore file; the scanner
 never reads the repository's file directly. The same entries apply to
@@ -119,18 +121,25 @@ runs the same snapshots, generated policy and current ignore entries as
 that remains, never match or secret text. Scanner output is quoted and
 decoded, so a newline in a path cannot forge an entry, and every printed line
 is validated in the accepted format. A finding whose fingerprint cannot be an
-entry, such as a path containing `:` or a SHA-256 commit, is skipped and only
-counted in a closing `#` comment. It refuses to run in CI: when `CI` or
+entry, such as a path containing `:`, a path starting with `#` or containing
+a non-printing character, a SHA-256 commit, or a fingerprint whose shape does
+not match its scan (a commit for a history finding, none for a current-tree
+finding), is skipped and only counted in a closing `#` comment. It refuses to run in CI: when `CI` or
 `GITHUB_ACTIONS` is set to anything but empty, `false` or `0`, or when
 `JENKINS_URL`, `TF_BUILD`, `TEAMCITY_VERSION` or `CODEBUILD_BUILD_ID` is
 non-empty, so fingerprints do not enter shared logs.
 
 The history scan, in this mode and in the gate, pins the patch format it
-parses with explicit log options (pretty format, date format, no decoration,
-signatures, abbreviation, color, path prefixes, relative paths, external diff
-or text conversion). Personal or system Git settings therefore cannot drop
-commit attribution or hide findings, while the scanner's own module download
-keeps the caller's Git configuration. glippy's `nil-flow` rule runs as a
+parses with explicit log options (root commit patch, pretty format, date
+format, no decoration, signatures, abbreviation, color, path prefixes,
+relative paths, external diff or text conversion, no inter-hunk context and
+short submodule entries) and clears `GIT_DIFF_OPTS` in the scanner's
+environment. Those personal or system Git settings therefore cannot drop
+commit attribution, skip the root commit, shift line numbers or hide findings,
+while the scanner's own module download keeps the caller's Git configuration.
+One residual remains: a personal `core.attributesFile` that marks paths
+`binary` or `-diff` still hides their history patches, because pinning
+attributes would break archive handling. Hosted CI has no such file. glippy's `nil-flow` rule runs as a
 blocking part of the [lint floor](verification.md#lint-floor).
 Owned Gosec execution clears `GOSEC_AI_PROVIDER`, `GOSEC_AI_API_KEY` and
 `GOSEC_AI_BASE_URL` in its child environment so inherited optional AI settings

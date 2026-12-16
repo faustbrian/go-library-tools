@@ -120,6 +120,7 @@ func validGitleaksFingerprint(value string) bool {
 	}
 	name, rule, line := fields[0], fields[1], fields[2]
 	return fs.ValidPath(name) && name != "." && filepath.ToSlash(name) == name &&
+		!strings.HasPrefix(name, "#") && !strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsPrint(r) }) &&
 		!strings.ContainsAny(name, "\\*?[]{}") && gitleaksIgnoreRule.MatchString(rule) &&
 		gitleaksIgnoreLine.MatchString(line)
 }
@@ -192,7 +193,7 @@ func (runner Runner) SecretFingerprints(ctx context.Context) error {
 		defer func() { clear(stdout.data.Bytes()); stdout.data.Reset() }()
 		runErr := runner.Executor.Run(ctx, Command{
 			cacheClass: verifierCache, Name: "go", Args: append([]string{"run", gitleaksTool}, args...),
-			Dir: directory, Env: map[string]string{"GOWORK": "off"}, boundedScanner: true, Stdout: stdout, Stderr: stderr,
+			Dir: directory, Env: gitleaksEnvironment(), boundedScanner: true, Stdout: stdout, Stderr: stderr,
 		})
 		if stdout.didOverflow() || stderr.didOverflow() {
 			return fmt.Errorf("%s: gitleaks fingerprint output exceeded %d bytes", stage, maximumSecurityProcessOutput)
@@ -208,7 +209,14 @@ func (runner Runner) SecretFingerprints(ctx context.Context) error {
 			if err != nil || !strings.HasPrefix(line, "\"") {
 				return fmt.Errorf("%s: gitleaks fingerprint output is malformed", stage)
 			}
-			if !validGitleaksFingerprint(fingerprint) {
+			// History findings carry a commit and current-tree findings do not;
+			// anything else, such as a current-tree path that itself looks like
+			// commit:path, is counted rather than printed as the wrong kind.
+			fields := 3
+			if stage == "secrets-history" {
+				fields = 4
+			}
+			if !validGitleaksFingerprint(fingerprint) || strings.Count(fingerprint, ":") != fields-1 {
 				skipped++
 				continue
 			}

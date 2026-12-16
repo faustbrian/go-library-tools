@@ -34,9 +34,12 @@ All notable changes to this project are documented in this file.
   security-enabled modules, full-history secret scans run in scheduled,
   manual and release dry-run checks. See [Security](docs/security.md).
 - Pin the patch format of the gitleaks history scan with explicit log
-  options, so personal or system Git settings such as `log.date`,
-  `format.pretty` or `color.ui` cannot drop commit attribution or hide
-  findings.
+  options and clear `GIT_DIFF_OPTS`, so personal or system Git settings
+  such as `log.date`, `log.showRoot`, `format.pretty`, `color.ui` or
+  `diff.interHunkContext` cannot drop commit attribution, skip the root
+  commit, shift line numbers or hide findings. A personal
+  `core.attributesFile` that marks paths `binary` or `-diff` remains a
+  residual local gap.
 
 ### Fixed
 

@@ -787,11 +787,18 @@ func (runner Runner) withGitleaksScans(ctx context.Context, scan func(stage, dir
 
 // gitleaksLogFormatOptions pin the history patch format gitleaks parses.
 // Personal or system settings such as log.date, log.decorate,
-// log.showSignature, format.pretty, color.ui or diff.noprefix otherwise change
-// the patch headers and drop commit attribution. Pinning them as log options
+// log.showSignature, log.showRoot, format.pretty, color.ui, diff.noprefix or
+// diff.interHunkContext otherwise change the patch headers, drop the root
+// commit or shift added-line numbers. Pinning them as log options
 // leaves the scanner's own module download with the caller's Git
 // configuration (proxies, certificates, URL rewrites).
-const gitleaksLogFormatOptions = "--pretty=medium --date=default --no-decorate --no-show-signature --no-abbrev-commit --no-color --src-prefix=a/ --dst-prefix=b/ --no-relative --no-ext-diff --no-textconv"
+const gitleaksLogFormatOptions = "--root --pretty=medium --date=default --no-decorate --no-show-signature --no-abbrev-commit --no-color --src-prefix=a/ --dst-prefix=b/ --no-relative --no-ext-diff --no-textconv --inter-hunk-context=0 --submodule=short"
+
+// gitleaksEnvironment clears GIT_DIFF_OPTS, which would otherwise override the
+// scanner's -U0 patch context. It does not affect module downloads.
+func gitleaksEnvironment() map[string]string {
+	return map[string]string{"GOWORK": "off", "GIT_DIFF_OPTS": ""}
+}
 
 func checkSecuritySuppressions(root string) error {
 	return checkSecuritySuppressionsBounded(context.Background(), root, maximumSecuritySourceFiles)
@@ -1019,6 +1026,9 @@ func (runner Runner) securityTool(ctx context.Context, output io.Writer, module,
 				name, scannerArguments = binary, args
 			}
 			environment := map[string]string{"GOWORK": "off"}
+			if gitleaks {
+				environment = gitleaksEnvironment()
+			}
 			if gosec {
 				// The owned source scanner is read-only, not an AI autofix client.
 				environment["GOSEC_AI_PROVIDER"] = ""
