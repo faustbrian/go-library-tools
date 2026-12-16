@@ -3,7 +3,7 @@
   "owner": "faustbrian",
   "repositories": [
     {"name": "go-adaptive-throttle", "classification": "active", "default_branch": "main"},
-    {"name": "go-analysis", "classification": "active", "default_branch": "main"},
+    {"name": "go-analysis", "classification": "deferred", "default_branch": "main", "reason": "repository is archived; its analyzers moved into glippy"},
     {"name": "go-api-query", "classification": "active", "default_branch": "main"},
     {"name": "go-audit", "classification": "active", "default_branch": "main"},
     {"name": "go-authentication", "classification": "active", "default_branch": "main"},
