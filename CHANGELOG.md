@@ -21,6 +21,14 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- `golib source-docs check` no longer reads generic type arguments in
+  doc-comment code blocks, such as `CompileTags[Signup](limits)` in an
+  example, as comment links. It now checks links only in the text that
+  `go/doc/comment` treats as prose: headings, paragraphs, list items and link
+  definitions. Broken links in that text are still reported, a list item
+  such as `- [Client]: sends requests.` is not read as a link definition, and
+  URLs with embedded credentials are still reported anywhere, code blocks
+  included.
 - The secrets gate no longer needs a policy entry for each new decision
   digest. One rule accepts a `generic-api-key` match in any file named
   `CHANGELOG.md`, at any depth, only when the match is exactly a decision

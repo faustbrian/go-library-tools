@@ -2,6 +2,7 @@ package sourcedocs
 
 import (
 	"go/ast"
+	"go/doc/comment"
 	"go/token"
 	"net/url"
 	"path"
@@ -22,6 +23,7 @@ var secretPattern = regexp.MustCompile(`(?:AKIA[0-9A-Z]{16}|(?:ghp|gho|ghu|ghs|g
 var markerPattern = regexp.MustCompile(`\b(TODO|FIXME|HACK|NOTE|WARNING)\b`)
 var issuePattern = regexp.MustCompile(`(?:https://[^\s]+/(?:issues|pull)/[0-9]+|\b[A-Z][A-Z0-9]+-[0-9]+\b|#[0-9]+\b)`)
 var linkPattern = regexp.MustCompile(`(?m)\[[^\]\n]+\]\(([^)\s]+)\)|^\s*\[[^\]\n]+\]:\s*(\S+)`)
+var definitionLinePattern = regexp.MustCompile(`(?m)^[ \t]*\[([^\]\n]+)\]:[ \t]*(.*\S)[ \t]*$`)
 var externalURLPattern = regexp.MustCompile(`https?://[^\s<>]+`)
 var deprecationMarkerPattern = regexp.MustCompile(`(?i)^deprecated\s*:`)
 var generatorPathPattern = regexp.MustCompile(`\.(?:go|php|py|sh|rb)$`)
@@ -411,8 +413,7 @@ func validCommentLink(root, relative, target string) bool {
 }
 
 func checkLinks(root string, file parsedFile, group *ast.CommentGroup, report *Report) {
-	text := group.Text()
-	for _, match := range linkPattern.FindAllStringSubmatch(text, maximumFindings+1) {
+	for _, match := range linkPattern.FindAllStringSubmatch(linkCheckedText(group.Text()), maximumFindings+1) {
 		target := match[1]
 		if target == "" {
 			target = match[2]
@@ -421,7 +422,9 @@ func checkLinks(root string, file parsedFile, group *ast.CommentGroup, report *R
 			addFinding(report, file, group.Pos(), "comment-link", "error", "comment link is malformed, unsupported, missing, unsafe, or outside the repository")
 		}
 	}
-	for _, target := range externalURLPattern.FindAllString(text, maximumFindings+1) {
+	// Embedded credentials are unsafe anywhere, so this scan covers code
+	// blocks too.
+	for _, target := range externalURLPattern.FindAllString(group.Text(), maximumFindings+1) {
 		// Sentence punctuation is not part of a bare specification URL.
 		parsed, err := url.Parse(strings.TrimRight(target, ".,;:)]}"))
 		if err != nil || parsed.Host == "" || parsed.User != nil {
@@ -610,4 +613,81 @@ func inspectGeneratorArguments(root, directory string, args []string, tracked ma
 		return generatorAvailable
 	}
 	return generatorUnknown
+}
+
+// linkCheckedText returns the doc-comment text that go/doc/comment does not
+// treat as code: headings, paragraphs, list items and link definitions. Code
+// blocks are preformatted text, so generic type arguments in an example are
+// not links:
+//
+//	plan, err := structplan.CompileTags[Signup](limits)
+func linkCheckedText(source string) string {
+	var parser comment.Parser
+	document := parser.Parse(source)
+	var builder strings.Builder
+	writeProse(&builder, document.Content)
+	// go/doc/comment also takes a definition out of a list item such as
+	// "2. [x]: ftp://h"; only check definitions written on their own line.
+	standalone := make(map[[2]string]bool)
+	for _, match := range definitionLinePattern.FindAllStringSubmatch(source, -1) {
+		standalone[[2]string{match[1], match[2]}] = true
+	}
+	for _, definition := range document.Links {
+		if standalone[[2]string{definition.Text, definition.URL}] {
+			builder.WriteString("[" + definition.Text + "]: " + definition.URL + "\n")
+		}
+	}
+	return builder.String()
+}
+
+// writeProse writes heading, paragraph and list text, skipping code blocks.
+// Headings keep a "# " marker and every list-item line a "- " marker, so
+// "# [Client]: sends requests." or "- [Client]: sends requests." is never
+// read as a link definition.
+func writeProse(builder *strings.Builder, blocks []comment.Block) {
+	for _, block := range blocks {
+		switch block := block.(type) {
+		case *comment.Heading:
+			// Keep the heading marker for the same reason as list items.
+			builder.WriteString("# ")
+			writeProseText(builder, block.Text)
+		case *comment.Paragraph:
+			writeProseText(builder, block.Text)
+		case *comment.List:
+			for _, item := range block.Items {
+				var itemText strings.Builder
+				writeProse(&itemText, item.Content)
+				for line := range strings.SplitSeq(strings.TrimRight(itemText.String(), "\n"), "\n") {
+					builder.WriteString("- " + line + "\n")
+				}
+			}
+			continue
+		case *comment.Code:
+			continue
+		}
+		builder.WriteString("\n")
+	}
+}
+
+func writeProseText(builder *strings.Builder, texts []comment.Text) {
+	for _, text := range texts {
+		switch text := text.(type) {
+		case comment.Plain:
+			builder.WriteString(string(text))
+		case comment.Italic:
+			builder.WriteString(string(text))
+		case *comment.Link:
+			if text.Auto {
+				writeProseText(builder, text.Text)
+				continue
+			}
+			builder.WriteString("[")
+			writeProseText(builder, text.Text)
+			builder.WriteString("]")
+		case *comment.DocLink:
+			builder.WriteString("[")
+			writeProseText(builder, text.Text)
+			builder.WriteString("]")
+		}
+	}
 }
