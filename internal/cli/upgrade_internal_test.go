@@ -62,8 +62,12 @@ func TestUpgradeApplyRefusesAReleaseThatIsNotTheTarget(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, ".golib.yaml"), []byte(configuration), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	factory := func(string, io.Writer, io.Writer) (gates.Executor, func() error, error) {
+		t.Fatal("refused apply created an executor")
+		return nil, nil, nil
+	}
 	var stdout, stderr bytes.Buffer
-	code := execute([]string{"upgrade", "apply", "--version", "v1.1.0", "--workflow-sha", strings.Repeat("2", 40), "--checksums-sha256", strings.Repeat("a", 64)}, root, &stdout, &stderr, nil)
+	code := execute([]string{"upgrade", "apply", "--version", "v1.1.0", "--workflow-sha", strings.Repeat("2", 40), "--checksums-sha256", strings.Repeat("a", 64)}, root, &stdout, &stderr, factory)
 	if code != 1 || !strings.Contains(stderr.String(), "golib binary version v1.0.0 does not match required v1.1.0") {
 		t.Fatalf("upgrade apply = %d, %q, %q", code, stdout.String(), stderr.String())
 	}

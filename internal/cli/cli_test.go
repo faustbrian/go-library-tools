@@ -646,17 +646,6 @@ func write(t *testing.T, path, content string) {
 	}
 }
 
-func assertFileContains(t *testing.T, path, fragment string) {
-	t.Helper()
-	content, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(content), fragment) {
-		t.Fatalf("%s does not contain %q", path, fragment)
-	}
-}
-
 func writeUpgradeWorkflow(t *testing.T, root, sha string) {
 	t.Helper()
 	write(t, filepath.Join(root, ".github", "workflows", "ci.yml"), "jobs:\n  ci:\n    uses: faustbrian/go-library-tools/.github/workflows/library-ci.yml@"+sha+" # v1.0.0\n    with:\n      tooling_sha: "+sha+"\n")
