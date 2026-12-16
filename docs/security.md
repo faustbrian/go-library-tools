@@ -250,8 +250,9 @@ arbitrary hashes, manifests or source directories. This scanner disposition
 does not approve the candidate cryptographic backend or remove its documented
 experimental production blockers.
 
-The central policy recognizes only complete public lines at their exact paths
-and the `generic-api-key` detector. Its historical Password
+Apart from the Markdown and test-fixture scope for `generic-api-key`
+described above, the central policy recognizes only complete public lines at
+their exact paths and the `generic-api-key` detector. Its historical Password
 `tools/versions.env` allowance covers one exact APIDIFF module identity from
 `c79001812c419c28b2445cc23ae1bd3985b7b6c7`, not arbitrary version-shaped
 assignments or that entire file.
