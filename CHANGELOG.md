@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Stop running gitleaks' `generic-api-key` detector on Markdown files and test
+  fixtures (`*_test.go` and anything under `testdata/`). It caused most
+  secrets-gate false positives on checksums, digests and public examples.
+  Provider-specific detectors such as `github-pat`, AWS and Stripe still scan
+  those files, and `generic-api-key` still scans source and configuration.
+  This replaces the unreleased structural `CHANGELOG.md` decision-digest
+  rule, which is removed together with the 16 exact allowlist entries the
+  new scope made redundant. See [Security](docs/security.md).
+
 - Fail a pull-request run of the reusable `library-ci.yml` workflow or
   `make local-ci` before any secret scan when its base is missing or not a
   full commit SHA. A pull request takes its base only from the pull
@@ -17,14 +26,8 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
-- The secrets gate no longer needs a policy entry for each new decision
-  digest. One rule accepts a `generic-api-key` match in any file named
-  `CHANGELOG.md`, at any depth, only when the match is exactly a decision
-  digest record: an uppercase decision ID, `-DEC-`, three digits, `sha256:`
-  and 64 lowercase hex digits. A key-shaped value on the same line or
-  elsewhere in the file, or a digest record in any other file, still fails.
-  The per-digest Password, Authentication, JSONAPI and OpenAPI changelog
-  entries are removed.
+- New decision-digest changelog lines no longer need a secrets-policy edit or
+  a tools release; `generic-api-key` no longer runs on Markdown.
 
 ## 2.9.0 - 2026-12-16
 

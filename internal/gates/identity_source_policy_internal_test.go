@@ -7,27 +7,18 @@ import (
 )
 
 // These source literals come from the independently classified Identity history:
-// public cursor IDs, deterministic retry inputs, prose, event names and generated
-// API digests. Split detector-shaped literals so the test source stays scanned.
+// prose, event names and generated API digests. Split detector-shaped
+// literals so the test source stays scanned.
 func TestIdentitySourcePolicyPinnedScanner(t *testing.T) {
 	if os.Getenv("GOLIB_GITLEAKS_INTEGRATION") != "1" {
 		t.Skip("opt-in pinned scanner contract")
 	}
 	join := func(parts ...string) string { return strings.Join(parts, "") }
 	fixtures := map[string]string{
-		"apikey/postgres/metadata_test.go":  join("canonical-key\", \"", "01ARZ3ND", "EKTSV4RR", "FFQ69G5FAV", "\"\n"),
 		"http/selection.go":                 "// ID/OpenAPI ID 128, risk/" + "idempotency 32, event semantics 4096 bytes. Canonical\n",
-		"risk/valkey/README.md":             "`rediss` endpoint, verified TLS trust, namespace/replay key, " + "policy/digest keys,\n",
 		"postgres/otp_execution.go":         "// during exact-owner finalization. Secret-handling, " + "missing/foreign/returned\n",
 		"session/preauth.go":                "// uint32 key version, " + "uint16-length-prefixed ID/tenant/action/origin/callback/\n",
-		"session/README.md":                 "  credential, " + "factor/passkey applicability and exact derived scope keys.\n",
 		"postgres/credential_compromise.go": "\t\top, event = \"identity.passkey.mark-compromised\", \"" + "passkey.compromised.v1\"\n",
-	}
-	for _, path := range []string{"delivery/receipt_test.go", "delivery/postgres/receipt_test.go", "delivery/postgres/receipt_integration_test.go"} {
-		fixtures[path] = "IdempotencyKey: \"" + join("synthetic-", "receipt-0001") + "\"\n"
-	}
-	for _, value := range []string{"dedupe-0001", "receipt-0001", "reconcile-0001"} {
-		fixtures["delivery/service_test.go"] += "IdempotencyKey: \"" + "synthetic-" + value + "\"\n"
 	}
 	// The historical generator uses Digest::SHA256.file(api).hexdigest. These
 	// six distinct values account for nine historical findings, not credentials;
@@ -52,10 +43,6 @@ func TestIdentitySourcePolicyPinnedScanner(t *testing.T) {
 					switch {
 					case path == "http/catalog.json":
 						literal = "{\"api_" + "sha256\":\"" + credential + "\"}\n"
-					case strings.HasPrefix(path, "delivery/"):
-						literal = "IdempotencyKey: \"" + credential + "\"\n"
-					case path == "apikey/postgres/metadata_test.go":
-						literal = "canonical-key\", \"" + credential + "\"\n"
 					case path == "postgres/credential_compromise.go":
 						literal = "\t\top, event = \"identity.passkey.mark-compromised\", \"" + credential + "\"\n"
 					default:

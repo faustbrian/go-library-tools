@@ -7,7 +7,8 @@ import (
 	"testing"
 )
 
-// GitHub descriptions-next 417c4fb (artifact SHA256 9d85f3a842c02157).
+// Public Password tool identity, historical policy source, Verkle checksums
+// and GitHub descriptions-next 417c4fb (artifact SHA256 9d85f3a842c02157).
 // Fragment literals so regression data does not resemble new credentials.
 func TestPublicPasswordAndGitHubMetadataPinnedScanner(t *testing.T) {
 	if os.Getenv("GOLIB_GITLEAKS_INTEGRATION") != "1" {
@@ -22,11 +23,6 @@ func TestPublicPasswordAndGitHubMetadataPinnedScanner(t *testing.T) {
 		strings.Join([]string{"            \"tem", "p_clone_token\": ", "\"ABTLWHOULUVAXGT", "RYU7OC2876QJ2O\","}, ""),
 		strings.Join([]string{"          \"temp_", "clone_token\": \"A", "BTLWHOULUVAXGTRY", "U7OC2876QJ2O\","}, ""),
 	}
-	webhook := []string{
-		strings.Join([]string{"      \"key_mater", "ial_base64url\": ", "\"Y3Jvc3MtbGFuZ3V", "hZ2UtdGVzdC1rZXk", "\","}, ""),
-		strings.Join([]string{"      \"canonical", "_base64url\": \"d2", "ViaG9vay12MQphbG", "dvcml0aG06c2hhMj", "U2CnRpbWVzdGFtcD", "oxNzAwMDAwMDAwCm", "5vbmNlOmNIbDBhRz", "l1TFdacGVIUjFjbV", "V0Ym05dVkyVQprZX", "ktaWQ6YVc1MFpYSn", "ZjQzFyWlhrCm1ldG", "hvZDpwb3N0CnBhdG", "g6TDJodmIydHpMeV", "V5Um05eVpHVnljdw", "pxdWVyeTpZVDB5Sm", "1FOU1TWmlQWFIzYn", "labGJYQjBlVDAKaG", "9zdDpjbVZqWldsMl", "pYSXVaWGhoYlhCc1", "pUbzBORE0KY29udG", "VudC10eXBlOllYQn", "diR2xqWVhScGIyNH", "Zhbk52YmcKaWRlbX", "BvdGVuY3kta2V5Ol", "pYWmxiblF0YVc1MF", "pYSnZjQzB4CmJvZH", "ktc2hhMjU2OmFrZk", "RHM3Q4TzVvZHZKWU", "dhZlJuVE9DSXlQeW", "Rtazktbjh3X2FvSD", "N1R3cKbWV0YWRhdG", "E6WkVkV2RWbFhOVE", "E5V1ZkT2RGcFJDbV", "JYTlhCWk1qbHJXbE", "U5WXpJMWRtUXlNV2", "hpYVVScGJVbE4K\","}, ""),
-		strings.Join([]string{"      \"canonical", "_base64url\": \"d2", "ViaG9vay12MQphbG", "dvcml0aG06c2hhNT", "EyCnRpbWVzdGFtcD", "oxNzAwMDAwMDAwCm", "5vbmNlOmNIbDBhRz", "l1TFdacGVIUjFjbV", "V0Ym05dVkyVQprZX", "ktaWQ6YVc1MFpYSn", "ZjQzFyWlhrCm1ldG", "hvZDpwb3N0CnBhdG", "g6TDJodmIydHpMeV", "V5Um05eVpHVnljdw", "pxdWVyeTpZVDB5Sm", "1FOU1TWmlQWFIzYn", "labGJYQjBlVDAKaG", "9zdDpjbVZqWldsMl", "pYSXVaWGhoYlhCc1", "pUbzBORE0KY29udG", "VudC10eXBlOllYQn", "diR2xqWVhScGIyNH", "Zhbk52YmcKaWRlbX", "BvdGVuY3kta2V5Ol", "pYWmxiblF0YVc1MF", "pYSnZjQzB4CmJvZH", "ktc2hhMjU2OmFrZk", "RHM3Q4TzVvZHZKWU", "dhZlJuVE9DSXlQeW", "Rtazktbjh3X2FvSD", "N1R3cKbWV0YWRhdG", "E6WkVkV2RWbFhOVE", "E5V1ZkT2RGcFJDbV", "JYTlhCWk1qbHJXbE", "U5WXpJMWRtUXlNV2", "hpYVVScGJVbE4K\","}, ""),
-	}
 	historicalPolicy := []string{
 		strings.Join([]string{"  '''^\\n?      \"", "canonical_base64", "url\": \"webhook-v", "1\\nalgorithm:sha", "256\\ntimestamp:1", "700000000\\nnonce", ":cHl0aG9uLWZpeHR", "1cmUtbm9uY2U\\nke", "y-id:aW50ZXJvcC1", "rZXk\\nmethod:pos", "t\\npath:L2hvb2tz", "LyUyRm9yZGVycw\\n", "query:YT0yJmE9MS", "ZiPXR3byZlbXB0eT", "0\\nhost:cmVjZWl2", "ZXIuZXhhbXBsZTo0", "NDM\\ncontent-typ", "e:YXBwbGljYXRpb2", "4vanNvbg\\nidempo", "tency-key:ZXZlbn", "QtaW50ZXJvcC0x\\n", "body-sha256:akfD", "G3t8O5odvJYGafRn", "TOCIyPydmk9-n8w_", "aoH3uGw\\nmetadat", "a:ZEdWdVlXNTA9WV", "dOdFpRCmRXNXBZMj", "lrWlE9YzI1dmQyMW", "hiaURpbUlN\\n\",$'", "'',"}, ""),
 		strings.Join([]string{"  '''^\\n?      \"", "canonical_base64", "url\": \"webhook-v", "1\\nalgorithm:sha", "512\\ntimestamp:1", "700000000\\nnonce", ":cHl0aG9uLWZpeHR", "1cmUtbm9uY2U\\nke", "y-id:aW50ZXJvcC1", "rZXk\\nmethod:pos", "t\\npath:L2hvb2tz", "LyUyRm9yZGVycw\\n", "query:YT0yJmE9MS", "ZiPXR3byZlbXB0eT", "0\\nhost:cmVjZWl2", "ZXIuZXhhbXBsZTo0", "NDM\\ncontent-typ", "e:YXBwbGljYXRpb2", "4vanNvbg\\nidempo", "tency-key:ZXZlbn", "QtaW50ZXJvcC0x\\n", "body-sha256:akfD", "G3t8O5odvJYGafRn", "TOCIyPydmk9-n8w_", "aoH3uGw\\nmetadat", "a:ZEdWdVlXNTA9WV", "dOdFpRCmRXNXBZMj", "lrWlE9YzI1dmQyMW", "hiaURpbUlN\\n\",$'", "'',"}, ""),
@@ -36,7 +32,6 @@ func TestPublicPasswordAndGitHubMetadataPinnedScanner(t *testing.T) {
 		strings.Join([]string{"        \"api_eip", "7594.go\": \"ba5f2", "a0739cb66f87f095", "ceb150fab1b6e4de", "1cbb3c32200ebd18", "a781fe2360d\","}, ""),
 	}
 	for _, fixture := range []struct{ name, path, content string }{
-		{"public Webhook vectors", "testdata/vectors/v1.json", strings.Join(webhook, "\n")},
 		{"historical public policy literals", "internal/gates/runner.go", strings.Join(historicalPolicy, "\n")},
 		{"public Verkle source checksums", "specification/sources.json", strings.Join(verkle, "\n")},
 		{"public tool version", "tools/versions.env", "APIDIFF_VERSION=" + strings.Join([]string{"v0.0.0", "20260718201538", "764159d718ef"}, "-")},
@@ -44,9 +39,6 @@ func TestPublicPasswordAndGitHubMetadataPinnedScanner(t *testing.T) {
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			changed := regexp.MustCompile(`[A-Za-z0-9_-]{20,}`).ReplaceAllStringFunc(fixture.content, func(value string) string {
-				if value == "key_material_base64url" || value == "canonical_base64url" {
-					return value
-				}
 				replacement := byte('a')
 				if value[len(value)-1] == replacement {
 					replacement = 'b'

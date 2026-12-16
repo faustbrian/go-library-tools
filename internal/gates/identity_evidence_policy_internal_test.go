@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,9 +24,6 @@ func identityEvidenceScannerFixtures(t *testing.T) map[string]string {
 		bytes  int64
 		digest string
 	}{
-		{".ai/identity-platform/EXECUTION_LEDGER.md", 1789932, "679a03dfe3128ff496f8f12ccf2f8503a7ed277495d699e1b8491ac052f2f4c5"},
-		{".ai/identity-platform/evidence/assignments/authentication-g0.md", 8699, "941e825917e9a76dfe96afd24cfbef4c187166e1ba8e27c7a23a084a7f0024ca"},
-		{".ai/identity-platform/evidence/assignments/authorization-g0.md", 7649, "cfeee7a9c13bdfb6049508331f58207102f131c6e0fa2d1f971d17816ccdfb24"},
 		{".ai/identity-platform/evidence/authentication-authorization-consumers-g0-attempt1/results/authorization-contracts/inputs.json", 1200, "3699e39a566dee62995e647f974ab02f032cf73ae74404b45c06c54a1ecef823"},
 		{".ai/identity-platform/evidence/authentication-authorization-consumers-g0-attempt1/results/middleware-siblings/inputs.json", 1124, "0d69e877e713b9804bc18ae9d9fff62c686b0c7763708dc55b601163352f5c17"},
 		{".ai/identity-platform/evidence/authentication-consumers-primary/results/queue-authz-server/inputs.json", 1117, "80c0458c589be8b2015cfe96ccebfe29f754d68cef24b4bf9fc5da44b2272807"},
@@ -33,13 +31,11 @@ func identityEvidenceScannerFixtures(t *testing.T) map[string]string {
 		{".ai/identity-platform/evidence/authentication-consumers-primary/results/service-reference-http/inputs.json", 1198, "267c64c83b7d3d09b2466c8ecf90f06b6ae1f468f6ccf5f276f0873cd7fff0f9"},
 		{".ai/identity-platform/evidence/authentication-g0-coordinator-native/artifacts/mutation.json", 139045, "ddad9c41cf2f64c5304fab1c39be98826034b97fa9b26cb02f12693f9dde1b94"},
 		{".ai/identity-platform/evidence/authentication-g0-native/.artifacts/mutation.json", 139045, "96953c07f109125e6b73bbd612f1077639da850141b325f4b6135b98a23a2915"},
-		{".ai/identity-platform/evidence/authorization-main-adoption.md", 2567, "aceb84a2f792eb3b8809d3bb8d7cecb42cdcb76b1ea29605d7ecec61ea765378"},
 		{".ai/identity-platform/evidence/capability-g0-coordinator-native/README.md", 5131, "8db66181e81e81dbfc86082de45ec29526d32e97621c3d89253f2e2445fc132e"},
 		{".ai/identity-platform/evidence/capability-g0-coordinator-native/artifacts/mutation.json", 113987, "87307a9342279ac92a9156352e9ce6e6bf2afc610a2cb1874273d2f03d242ce6"},
 		{".ai/identity-platform/evidence/capability-g0-coordinator-native/focused/vulnerability.log", 392079, "46a6248e0026e66d86badc5e72708894e7d68107ab21cea7c907d0a126257f33"},
 		{".ai/identity-platform/evidence/capability-g0-native/.artifacts/mutation.json", 113987, "ebac2483c9fb5e626de7d2e19d3de5a91bb915d4e2e2fdb9b557ec0f2716035c"},
 		{".ai/identity-platform/evidence/delivery-lease-runtime.json", 12636, "0ddb0223913153a12619444c00251b93313c21b29bfb3f2781b8a8aae5234bc4"},
-		{".ai/identity-platform/evidence/otp-development.md", 504216, "497c5d84f8420d8f4babf5d6e2983fae8933683f2c983ece80fbd9fea72d5cf5"},
 		{".ai/identity-platform/evidence/password-g0-narrow/README.md", 5030, "b928542593cae082f2e06cda4c3119d934d019ecb99b63093b12a443135fff4d"},
 		{".ai/identity-platform/evidence/password-g0-narrow/vulnerability.json-stream", 464888, "119103bde334c1bb1752eab1bc6771c00ad58e8bdaca92b4b17850c860a89c73"},
 		{".ai/identity-platform/evidence/risk-captcha-issuance-runtime.json", 93564, "5b50f5363af804c63b4d268ce18ef769b6465f5ecffb254b5a0c2516c97c55ae"},
@@ -50,7 +46,6 @@ func identityEvidenceScannerFixtures(t *testing.T) map[string]string {
 		{".ai/identity-platform/evidence/risk-decision-builder-runtime.json", 8867, "7d69bbf1180ff866b5b3237be8ec0de3c2e4b2fac3d9cf5ca8fe2d11044f8b66"},
 		{".ai/identity-platform/evidence/risk-lockout-admission-runtime.json", 47644, "6badea41a09f0af342355fad1ebaad54048120c8f7c578d6dd14ee7b0b7f6dae"},
 		{".ai/identity-platform/evidence/risk-lockout-native-race.json", 330386, "0d9fcece2d78d925068208a8bb414ffbb006d4a432945bd4b32494264ed9c009"},
-		{".ai/identity-platform/evidence/risk-lockout-native-review.md", 10096, "076d568b75e337dfb252cf4625933a95060a0796fb62cd57a520f4bf3e1f5366"},
 		{".ai/identity-platform/evidence/risk-lockout-native-vet.json", 330288, "fe1268b434af1a4e0044ecb3892b9171f1f0bda2f0e1b4a383b3a892963a5da0"},
 		{".ai/identity-platform/evidence/risk-lockout-policy-race.json", 11494, "ee128cc92f7e0f686518a5969fafac269646e243d68ba9797f738c1deb54d641"},
 		{".ai/identity-platform/evidence/risk-lockout-policy-recovery-green.json", 11560, "34a5d164811b4883785f818af4ad6140afe8c0d1964619118cfc0824bc765c19"},
@@ -109,7 +104,8 @@ func TestIdentityEvidencePolicyPinnedScanner(t *testing.T) {
 				t.Fatal("different-value credentials were ignored")
 			}
 			for path := range corpus {
-				generic, sourcegraph := false, false
+				// generic-api-key does not run on Markdown; see docs/security.md.
+				generic, sourcegraph := strings.HasSuffix(path, ".md"), false
 				for _, finding := range findings {
 					if finding.File == path {
 						generic = generic || finding.RuleID == "generic-api-key"
@@ -158,6 +154,10 @@ func TestIdentityEvidencePolicyPinnedScanner(t *testing.T) {
 		for _, mode := range []string{"git", "dir"} {
 			candidates, _, candidateErr := runGitleaksIntegration(t, root, policy, mode)
 			defaults, _, defaultErr := runGitleaksIntegration(t, root, baseline, mode)
+			// The central policy drops only generic-api-key on Markdown paths.
+			defaults = slices.DeleteFunc(defaults, func(f gitleaksFinding) bool {
+				return f.RuleID == "generic-api-key" && strings.HasSuffix(f.File, ".md")
+			})
 			if candidateErr == nil || defaultErr == nil || len(candidates) != len(defaults) {
 				t.Fatal("different-path source records were improperly allowed")
 			}
