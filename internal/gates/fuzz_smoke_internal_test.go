@@ -478,6 +478,10 @@ func TestFuzzSmokePreparesSelectedContextsBeforeActiveBudget(t *testing.T) {
 		}
 		if command.Name == "go" && slices.Contains(command.Args, "-c") {
 			compiled++
+			deadline, ok := ctx.Deadline()
+			if !ok || time.Until(deadline) <= 4*time.Minute || time.Until(deadline) > 5*time.Minute {
+				t.Error("compilation must run under the five-minute preparation deadline")
+			}
 			index := slices.Index(command.Args, "-o")
 			if index < 0 || index+1 >= len(command.Args) {
 				t.Fatal("compile output is not owned")
