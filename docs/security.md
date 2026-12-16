@@ -142,8 +142,9 @@ the same way to git-history and current-tree (dir) scans. The digest is a
 public content hash, not key material, so new decisions need no policy edit
 or release. Still reported: any other detector, a key-shaped value on the
 same line (a separate match), a credential assignment elsewhere in the file,
-a digest of another length or case, extra characters after the digest, a
-lowercase ID, and a record in any file not named `CHANGELOG.md`.
+a digest of another length or case, characters attached to the digest (other
+text on the line is scanned as separate matches), a lowercase ID, and a
+record in any file not named `CHANGELOG.md`.
 `TestDecisionDigestRecordsPassWithoutPerDigestEntries` runs both modes
 against the pinned scanner in CI. Owner: library maintainer; review when the
 scanner's matching semantics or the record format changes.
@@ -277,9 +278,10 @@ arbitrary hashes, manifests or source directories. This scanner disposition
 does not approve the candidate cryptographic backend or remove its documented
 experimental production blockers.
 
-The central policy recognizes only complete public lines at their exact paths
-and the `generic-api-key` detector. Password decision records are covered by
-the changelog decision digest rule above. Its historical
+Except for the changelog decision digest rule above, the central policy
+recognizes only complete public lines at their exact paths and the
+`generic-api-key` detector. Password decision records are covered by that
+rule. Its historical
 `tools/versions.env` allowance covers one exact APIDIFF module identity from
 `c79001812c419c28b2445cc23ae1bd3985b7b6c7`, not arbitrary version-shaped
 assignments or that entire file.
