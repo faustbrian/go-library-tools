@@ -167,10 +167,13 @@ The reviewed scanner policy lives in `internal/gates/policy/secrets.toml`
 and is embedded in the verifier. It holds only fleet-wide rules: the
 `generic-api-key` scope below, the exclusion of the immutable CI tooling
 checkout (`.golib-tooling/`), which is verified separately, and the
-historical apidiff tool-version identities that every repository shares. It
-holds no exception for one repository's own paths or values; each repository
-carries those in its own `.gitleaksignore` as described above, so clearing a
-false positive needs no Tools change or release. The asset itself is scanned,
+historical apidiff tool-version identities. Two of those identities are
+repository-specific and remain the only kept historical exceptions: the exact
+Password `tools/versions.env` value, and the go-library-tools
+`internal/gates/api.go` and rehearsal `verification/package.mk` paths. Every
+other repository-specific exception lives in that repository's own
+`.gitleaksignore` as described above, so clearing a false positive needs no
+Tools change or release. The asset itself is scanned,
 including an adjacent-credential regression, rather than relying on the
 inherited exclusion for filenames containing `gitleaks.toml`. Installed
 verifiers still carry compiled policy: rule updates require a qualified Tools
@@ -201,9 +204,11 @@ rules, operators or surrounding content remain scanned. The same detector
 admits the legacy `.golib/versions.env` `APIDIFF_VERSION` pseudo-version, one
 exact Password `tools/versions.env` assignment, and version-shaped values in
 the authorization and OpenAPI rehearsal `verification/package.mk` files and
-`internal/gates/api.go`. No file or commit is allowlisted wholesale. These
-stay central because every golib repository's history carries the same public
-tool identity. Owner: library maintainer; review when historical tool identity
+`internal/gates/api.go`. No file or commit is allowlisted wholesale. The
+shared `APIDIFF_VERSION` assignment forms stay central because every golib
+repository's history carries the same public tool identity; the Password value
+and the go-library-tools source and rehearsal paths are repository-specific
+and are the remaining kept historical exceptions. Owner: library maintainer; review when historical tool identity
 or pinned scanner line-framing semantics changes.
 Gosec receives explicit directories from `go list -json=Dir ./...` with
 `GOWORK=off`, not the scanner's recursive filesystem pattern or a production

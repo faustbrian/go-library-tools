@@ -27,6 +27,7 @@ func TestHistoricalToolVersionPinnedScanner(t *testing.T) {
 		{"authorization rehearsal", "rehearsals/go-authorization/verification/package.mk", "APIDIFF_VERSION := " + rehearsal, false},
 		{"openapi rehearsal", "rehearsals/go-openapi/verification/package.mk", "APIDIFF_VERSION ?= " + rehearsal, false},
 		{"gate source", "internal/gates/api.go", "\tapidiffVersion = \"" + rehearsal + "\"", false},
+		{"gate source other path", "internal/other/api.go", "\tapidiffVersion = \"" + rehearsal + "\"", true},
 		{"rehearsal other rehearsal", "rehearsals/go-other/verification/package.mk", "APIDIFF_VERSION := " + rehearsal, true},
 		{"rehearsal credential", "rehearsals/go-openapi/verification/package.mk", "ACCESS_TOKEN := " + credential, true},
 	} {
