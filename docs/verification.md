@@ -214,7 +214,9 @@ Each lint-enabled module commits a shrink-only baseline,
 pass; a new finding fails, and a fixed finding fails as a stale entry until the
 baseline is generated again. `golib lint baseline [--all|--module <directory>]`
 writes the baselines from the current findings and runs the floor against
-each fresh one. A missing baseline is a tool failure, not an empty one.
+each fresh one, and `golib upgrade apply` switches on every module's `lint`
+gate and writes every baseline with the release it pins. A missing baseline is
+a tool failure, not an empty one.
 
 Findings fail both `golib check` and `golib check --local`. The floor runs
 once every other gate of every selected module has passed, for each

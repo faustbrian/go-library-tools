@@ -191,7 +191,10 @@ Core commands:
 - `golib upgrade plan|apply --version VERSION --workflow-sha SHA
   --checksums-sha256 DIGEST [--json]` validates and updates the tool version,
   release checksum-set digest, reusable-workflow reference, and workflow input
-  as one coordinated change. `plan` never writes files.
+  as one coordinated change. `plan` never writes files. `apply` refuses a
+  released binary other than the target release, then switches on every
+  module's `lint` gate and writes every module's lint baseline with that
+  release.
 
 Selection and output ordering are deterministic. Required gates fail closed,
 including the [lint floor](verification.md#lint-floor) and its findings beyond

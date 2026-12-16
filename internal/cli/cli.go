@@ -118,7 +118,17 @@ func executeContext(ctx context.Context, args []string, workingDirectory string,
 		return usage(stderr, "command is required")
 	}
 	if args[0] == "upgrade" {
-		return executeUpgrade(args[1:], workingDirectory, stdout, stderr)
+		status := executeUpgrade(args[1:], workingDirectory, stdout, stderr)
+		if status != 0 || args[1] != "apply" {
+			return status
+		}
+		// The applied release's lint floor starts every module from a fresh
+		// baseline. Progress goes to stderr when stdout carries the JSON result.
+		progress := stdout
+		if slices.Contains(args, "--json") {
+			progress = stderr
+		}
+		return enableLintFloor(ctx, workingDirectory, progress, stderr, createExecutor)
 	}
 	if len(args) >= 2 && args[0] == "release" && (args[1] == "package" || args[1] == "archive-check") {
 		return executeBinaryRelease(ctx, args[1:], stdout, stderr)
@@ -709,6 +719,11 @@ func executeUpgrade(args []string, workingDirectory string, stdout, stderr io.Wr
 	}
 	var result upgrade.Result
 	if options.action == "apply" {
+		// Apply then writes lint baselines with this binary, which must be the
+		// release being pinned, or a source build.
+		if err := buildinfo.ValidateRequired(options.request.Version); err != nil {
+			return failure(stderr, err)
+		}
 		result, err = upgrade.Apply(root, options.request)
 	} else {
 		result, err = upgrade.Plan(root, options.request)
@@ -728,6 +743,27 @@ func executeUpgrade(args []string, workingDirectory string, stdout, stderr io.Wr
 		return failure(stderr, fmt.Errorf("write upgrade result: %w", err))
 	}
 	return 0
+}
+
+// enableLintFloor switches on every module's lint gate and writes each module's
+// glippy baseline with the release that is now pinned.
+func enableLintFloor(ctx context.Context, workingDirectory string, stdout, stderr io.Writer, createExecutor executorFactory) int {
+	root, err := findRoot(workingDirectory)
+	if err != nil {
+		return failure(stderr, err)
+	}
+	policy, err := config.Load(root)
+	if err != nil {
+		return failure(stderr, err)
+	}
+	changed, err := upgrade.EnableLint(root, policy.Manifests.Modules)
+	if err != nil {
+		return failure(stderr, err)
+	}
+	if changed {
+		_, _ = fmt.Fprintf(stdout, "lint gate enabled: %s\n", policy.Manifests.Modules)
+	}
+	return executeContext(ctx, []string{"lint", "baseline", "--all"}, workingDirectory, stdout, stderr, createExecutor)
 }
 
 func parseUpgradeArguments(args []string) (upgradeOptions, error) {

@@ -18,6 +18,10 @@ All notable changes to this project are documented in this file.
 
 - Add `golib lint baseline [--all|--module <directory>]`, which writes each
   selected lint-enabled module's baseline and checks the floor passes with it.
+- `golib upgrade apply` now switches on every module's `lint` gate and writes
+  every lint baseline, and refuses to run from a released binary other than the
+  target release. The consumer rollout workflow commits the manifest and the
+  baselines with the pins.
 - Add `golib skill generate` and `golib skill check`, which render the
   `using-golib` agent skill for applications that consume golib modules from
   the consumer catalog, and check in the generated skill under
