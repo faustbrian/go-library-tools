@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 2.12.0 - 2026-12-16
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.12.0 tag and release.
+
 ### Added
 
 - Accept a repository-root `.gitleaksignore` in security-enabled checks
