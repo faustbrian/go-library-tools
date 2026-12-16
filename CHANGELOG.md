@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Pin glippy v1.15.0 for the lint floor. `nil-flow` reports less after a
+  positive length check and on a failed decode's error path, and more for
+  struct fields, decode wrappers and copies of values `json.Unmarshal` may
+  leave nil, so a module's baseline can gain or lose entries; regenerate it
+  with `golib lint baseline`. See [Verification](docs/verification.md#lint-floor).
+
+- List go-identity in the consumer inventory, so the `update-consumers`
+  rollout upgrades it with the other active consumers.
+
 - The glippy lint floor adds five context and lifecycle rules at `warn`:
   `context/no-background` reports `context.Background`, `context.TODO` and
   `context.WithoutCancel`; `context/no-stored-context` reports struct fields

@@ -21,7 +21,7 @@ import (
 var lintFloorPolicy string
 
 const (
-	glippyVersion = "v1.14.0"
+	glippyVersion = "v1.15.0"
 	// lintBaselineFile is each module's shrink-only glippy baseline, relative to
 	// the module directory. The embedded policy names the same path.
 	lintBaselineFile = ".glippy-baseline.json"
