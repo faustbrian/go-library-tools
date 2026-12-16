@@ -21,9 +21,13 @@ import (
 )
 
 const (
-	fuzzSmokePreparationBudget   = 5 * time.Minute
-	fuzzSmokeTotalBudget         = 3 * time.Minute
-	fuzzSmokeStepBudget          = 2 * time.Minute
+	fuzzSmokePreparationBudget = 5 * time.Minute
+	fuzzSmokeTotalBudget       = 3 * time.Minute
+	fuzzSmokeStepBudget        = 2 * time.Minute
+	// A cold race-instrumented compile of one large package can need most of
+	// two minutes on a hosted runner, so compilation gets its own allowance
+	// inside the five-minute preparation budget.
+	fuzzSmokeCompileBudget       = 4 * time.Minute
 	fuzzSmokeMaximumCandidates   = 128
 	fuzzSmokeMaximumTargets      = 32
 	fuzzSmokeMaximumPackageBytes = 16 << 20
@@ -546,7 +550,7 @@ func fuzzSmokeContextIdentity(module inventory.Module, step config.Step) string 
 // fuzz functions. The selected graph is also the authority for the runtime cwd
 // and compiler PATH that cmd/go normally supplies to its test subprocess.
 func (runner Runner) prepareFuzzSmoke(ctx context.Context, target fuzzSmokeTarget, scratch string) (*preparedFuzzSmoke, error) {
-	ctx, cancel := context.WithTimeout(ctx, fuzzSmokeStepBudget)
+	ctx, cancel := context.WithTimeout(ctx, fuzzSmokeCompileBudget)
 	defer cancel()
 	if err := ctx.Err(); err != nil {
 		return nil, err

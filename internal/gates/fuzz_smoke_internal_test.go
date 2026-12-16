@@ -697,3 +697,34 @@ func TestFuzzSmokePreparationFailureCancellationAndServiceCleanup(t *testing.T) 
 		})
 	}
 }
+
+func TestFuzzSmokeCompilationHasItsOwnBudget(t *testing.T) {
+	if fuzzSmokeCompileBudget <= fuzzSmokeStepBudget || fuzzSmokeCompileBudget >= fuzzSmokePreparationBudget {
+		t.Fatal("compilation must get more than a step and stay inside the preparation budget")
+	}
+	root := t.TempDir()
+	var compileDeadline time.Time
+	runner := Runner{Root: root, Output: &bytes.Buffer{}}
+	runner.Executor = workspaceExecutor{directory: t.TempDir(), run: func(ctx context.Context, command Command) error {
+		if command.Name != "go" || !slices.Contains(command.Args, "-c") {
+			t.Fatal("preparation ran something other than compilation", command.Args)
+		}
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			t.Fatal("compilation has no deadline")
+		}
+		compileDeadline = deadline
+		output := command.Args[slices.Index(command.Args, "-o")+1]
+		return os.WriteFile(output, []byte("binary"), 0o700)
+	}}
+	module := inventory.Module{Directory: ".", ModulePath: "example"}
+	step := config.Step{Type: "go-test", Packages: []string{"."}, Fuzz: "^FuzzExample$"}
+	started := time.Now()
+	if _, err := runner.prepareFuzzSmoke(t.Context(), fuzzSmokeTarget{module: module, step: step, packageDirectory: root}, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	finished := time.Now()
+	if compileDeadline.Sub(finished) <= fuzzSmokeStepBudget || compileDeadline.Sub(started) > fuzzSmokeCompileBudget+time.Second {
+		t.Fatalf("compilation deadline %s after start, want more than %s and about %s", compileDeadline.Sub(started), fuzzSmokeStepBudget, fuzzSmokeCompileBudget)
+	}
+}
