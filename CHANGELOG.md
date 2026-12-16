@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 2.15.0 - 2026-12-16
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.15.0 tag and release.
+
 ### Changed
 
 - Remove all but two of the repository-specific exceptions from the
