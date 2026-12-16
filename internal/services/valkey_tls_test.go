@@ -97,8 +97,11 @@ func TestManagerStartsTLSValkeyPrimaryAndReplica(t *testing.T) {
 	}
 	for name, mode := range map[string]os.FileMode{"server.key": 0o600, "password": 0o600, "primary.conf": 0o600, "replica.conf": 0o600, "ca.crt": 0o644} {
 		info, err := os.Stat(filepath.Join(directory, name))
-		if err != nil || info.Mode().Perm() != mode {
-			t.Fatalf("%s mode = %v, %v; want %v", name, info.Mode().Perm(), err, mode)
+		if err != nil {
+			t.Fatalf("stat %s: %v", name, err)
+		}
+		if info.Mode().Perm() != mode {
+			t.Fatalf("%s mode = %v, want %v", name, info.Mode().Perm(), mode)
 		}
 	}
 	primary, replica := string(files["primary.conf"]), string(files["replica.conf"])
