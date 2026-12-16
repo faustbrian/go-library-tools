@@ -187,8 +187,8 @@ func TestLintBaselinesGenerateEachLintEnabledModuleWithOneBuild(t *testing.T) {
 	}
 }
 
-// glippy writes a baseline even when packages did not load, so a fresh
-// baseline the floor then rejects must fail instead of being committed.
+// A baseline never covers suppression problems, so a fresh baseline the floor
+// then rejects must fail instead of being reported as written.
 func TestLintBaselinesRejectABaselineTheFloorDoesNotPass(t *testing.T) {
 	executor := workspaceExecutor{directory: t.TempDir(), run: func(_ context.Context, command Command) error {
 		if slices.Contains(command.Args, "--reporter=text") {
@@ -266,5 +266,18 @@ func TestLintFloorBaselineIntegration(t *testing.T) {
 	}
 	if err := floor(); err != nil {
 		t.Fatalf("regenerated baseline did not pass: %v\n%s", err, analysis.String())
+	}
+	// glippy refuses to write a baseline from a module that does not
+	// type-check, so the committed one stays as it was.
+	committed, err := os.ReadFile(filepath.Join(root, lintBaselineFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeProbe("\nfunc Broken() int { return missing }\n")
+	if err := runner.LintBaselines(t.Context(), []string{"."}); err == nil {
+		t.Fatalf("LintBaselines() accepted a module that does not type-check\n%s", analysis.String())
+	}
+	if after, err := os.ReadFile(filepath.Join(root, lintBaselineFile)); err != nil || !bytes.Equal(after, committed) {
+		t.Fatalf("baseline after a refused generation = %q, error = %v; want it unchanged", after, err)
 	}
 }
