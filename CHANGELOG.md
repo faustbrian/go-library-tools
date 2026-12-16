@@ -22,6 +22,15 @@ All notable changes to this project are documented in this file.
   location and unchanged refs) move to the shared secrets owner test. See
   [Security](docs/security.md).
 
+### Fixed
+
+- Bound fuzz smoke package compilation only by the unchanged five-minute
+  preparation ceiling instead of a two-minute cap per compile. A cold
+  race-instrumented compile of a large package could exceed two minutes on
+  a hosted runner and fail the quality job after every other gate passed.
+  The worst-case duration doesn't change. See
+  [Verification](docs/verification.md).
+
 ## 2.13.0 - 2026-12-16
 
 Recorded as a prepared release candidate on this date; public availability

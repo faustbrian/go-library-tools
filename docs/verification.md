@@ -58,9 +58,10 @@ suite, outside ordinary package tests. Tools CI selects its finite-execution
 checks when mutation code, dependencies or the toolchain change, and for
 scheduled/manual qualification without a comparison baseline. Selection does
 not run a mutation campaign; the selected integration failures remain fatal.
-Changed-input fuzz smoke permits two minutes per target for discovery, cold
-instrumented compilation and execution, within a three-minute total smoke
-deadline. It still runs a two-second active campaign with a 15-second test
+Changed-input fuzz smoke compiles cold instrumented packages within the
+five-minute preparation deadline, with no separate per-compile cap, and permits
+two minutes per target for discovery and execution, within a three-minute total
+smoke deadline. It still runs a two-second active campaign with a 15-second test
 timeout and two workers. Earlier caller deadlines take precedence; exhausted
 budgets, missing or ambiguous targets and native failures remain failures.
 This allowance avoids rejecting a healthy first fuzz run solely because ordinary

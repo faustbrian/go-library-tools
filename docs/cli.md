@@ -136,7 +136,8 @@ Core commands:
   context; preparation runs no test or fuzz functions. Then a three-minute total
   ceiling covers service readiness, binary target discovery and active execution.
   Smoke uses two workers, two seconds of fuzzing per target, a two-minute wall
-  deadline per compilation or target, and a 15-second native test timeout.
+  deadline per target, and a 15-second native test timeout. Compilation is
+  bounded only by the five-minute preparation ceiling.
   Preparation and execution durations are reported separately; together they may
   consume up to eight minutes after ordinary local checks, excluding the existing
   separately bounded service cleanup, with at most 32 selected
