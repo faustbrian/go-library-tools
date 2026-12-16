@@ -1860,7 +1860,7 @@ func TestCheckAndLocalAllowGitleaksIgnoreDirectory(t *testing.T) {
 			} else {
 				err = runner.Local(context.Background(), []string{"."})
 			}
-			if !errors.Is(err, stop) || strings.Contains(err.Error(), ".gitleaksignore is not permitted") || commands != 1 {
+			if !errors.Is(err, stop) || errors.Is(err, errRepositoryGitleaksIgnore) || commands != 1 {
 				t.Fatalf("%s error/commands = %v/%d", caller, err, commands)
 			}
 		})

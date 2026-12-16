@@ -80,8 +80,7 @@ the same comment line.
 
 A repository owns its own secret-scan false positives through a repository-root
 `.gitleaksignore`. Its trust boundary is that repository's own review of the
-file: every entry suppresses only the exact finding it names, and the shared
-policy and rules stay unchanged. The file must be a regular file (not a
+file, and the shared policy and rules stay unchanged. The file must be a regular file (not a
 symlink) of at most 1 MiB and 10,000 entries. Apart from blank lines and lines
 starting with `#`, every line must be an exact gitleaks v8 fingerprint. Paths
 must be clean, relative, slash-separated and free of glob characters;
@@ -90,11 +89,13 @@ any other content fail the gate before scanning, with a diagnostic that names
 only the line number. Both scans read the same validated entries with
 gitleaks' own matching:
 
-- `<path>:<rule-id>:<line>` suppresses that exact path, rule and line in Git
-  history and in the current tree. Because it does not name a commit, it still
-  matches after a squash merge rewrites the commit that introduced the finding.
-- `<40-hex commit>:<path>:<rule-id>:<line>` suppresses only that commit's
-  history finding.
+- `<path>:<rule-id>:<line>` suppresses any present or future finding of that
+  rule at that path and line, whatever its content, in every commit and in the
+  current tree. Because it does not name a commit, it still matches after a
+  squash merge rewrites the commit that introduced the finding; reviewers
+  should treat it as covering that location, not one value.
+- `<40-hex commit>:<path>:<rule-id>:<line>` is bound to one commit and
+  suppresses only that commit's history finding.
 
 The validated entries are written to a task-owned ignore file; the scanner
 never reads the repository's file directly. The same entries apply to
@@ -105,11 +106,21 @@ Gate output names a finding only by hashed path and rule, its line and commit.
 To write an entry, run `golib secrets check --print-fingerprints` locally. It
 runs the same snapshots, generated policy and current ignore entries as
 `golib secrets check` and prints one fingerprint per line for every finding
-that remains, never match or secret text. Every printed line is validated in
-the accepted format. It refuses to run when `CI` or `GITHUB_ACTIONS` is set,
-so fingerprints do not enter shared logs. The history scan, in this mode and in
-the gate, ignores personal and system Git configuration so that log or date
-settings cannot drop commit attribution. glippy's `nil-flow` rule runs as a
+that remains, never match or secret text. Scanner output is quoted and
+decoded, so a newline in a path cannot forge an entry, and every printed line
+is validated in the accepted format. A finding whose fingerprint cannot be an
+entry, such as a path containing `:` or a SHA-256 commit, is skipped and only
+counted in a closing `#` comment. It refuses to run in CI: when `CI` or
+`GITHUB_ACTIONS` is set to anything but empty, `false` or `0`, or when
+`JENKINS_URL`, `TF_BUILD`, `TEAMCITY_VERSION` or `CODEBUILD_BUILD_ID` is
+non-empty, so fingerprints do not enter shared logs.
+
+The history scan, in this mode and in the gate, pins the patch format it
+parses with explicit log options (pretty format, date format, no decoration,
+signatures, abbreviation, color, path prefixes, relative paths, external diff
+or text conversion). Personal or system Git settings therefore cannot drop
+commit attribution or hide findings, while the scanner's own module download
+keeps the caller's Git configuration. glippy's `nil-flow` rule runs as a
 blocking part of the [lint floor](verification.md#lint-floor).
 Owned Gosec execution clears `GOSEC_AI_PROVIDER`, `GOSEC_AI_API_KEY` and
 `GOSEC_AI_BASE_URL` in its child environment so inherited optional AI settings

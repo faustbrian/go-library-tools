@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -142,8 +143,10 @@ func writeGitleaksIgnore(ignoreRoot string, ignore repositoryGitleaksIgnore) err
 }
 
 // The fingerprint template emits only gitleaks' commit:path:rule:line or
-// path:rule:line identities, never match or secret text.
-const gitleaksFingerprintTemplate = "{{range .}}{{.Fingerprint}}\n{{end}}"
+// path:rule:line identities, never match or secret text. Each identity is Go
+// quoted, so a path containing a newline cannot split one finding into two
+// plausible lines.
+const gitleaksFingerprintTemplate = "{{range .}}{{printf \"%q\" .Fingerprint}}\n{{end}}"
 
 type gitleaksFingerprintOutput struct {
 	data bytes.Buffer
@@ -161,7 +164,10 @@ func (output *gitleaksFingerprintOutput) Write(value []byte) (int, error) {
 // SecretFingerprints prints the exact fingerprint of every finding the
 // repository secret scan still reports after the repository's ignore entries,
 // one per line, so a reviewed false positive can be added to .gitleaksignore.
-// It runs the same bounded snapshots and generated policy as Secrets.
+// It runs the same bounded snapshots and generated policy as Secrets. A finding
+// whose fingerprint cannot be an accepted entry, such as a path containing ':'
+// or a SHA-256 commit, is skipped and only counted in a closing # comment, so
+// the output still parses as an ignore file.
 func (runner Runner) SecretFingerprints(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -172,6 +178,7 @@ func (runner Runner) SecretFingerprints(ctx context.Context) error {
 	}
 	var fingerprints []string
 	seen := make(map[string]bool)
+	skipped := 0
 	err := runner.withGitleaksScans(ctx, func(stage, directory string, args []string) (result error) {
 		template, cleanup, err := runner.createOwnedPolicy("gitleaks fingerprints", "gitleaks-fingerprints-*.tmpl", gitleaksFingerprintTemplate)
 		if err != nil {
@@ -185,7 +192,7 @@ func (runner Runner) SecretFingerprints(ctx context.Context) error {
 		defer func() { clear(stdout.data.Bytes()); stdout.data.Reset() }()
 		runErr := runner.Executor.Run(ctx, Command{
 			cacheClass: verifierCache, Name: "go", Args: append([]string{"run", gitleaksTool}, args...),
-			Dir: directory, Env: gitleaksEnvironment(args), boundedScanner: true, Stdout: stdout, Stderr: stderr,
+			Dir: directory, Env: map[string]string{"GOWORK": "off"}, boundedScanner: true, Stdout: stdout, Stderr: stderr,
 		})
 		if stdout.didOverflow() || stderr.didOverflow() {
 			return fmt.Errorf("%s: gitleaks fingerprint output exceeded %d bytes", stage, maximumSecurityProcessOutput)
@@ -197,12 +204,17 @@ func (runner Runner) SecretFingerprints(ctx context.Context) error {
 			if line == "" {
 				continue
 			}
-			if !validGitleaksFingerprint(line) {
-				return fmt.Errorf("%s: gitleaks reported a fingerprint outside the accepted format", stage)
+			fingerprint, err := strconv.Unquote(line)
+			if err != nil || !strings.HasPrefix(line, "\"") {
+				return fmt.Errorf("%s: gitleaks fingerprint output is malformed", stage)
 			}
-			if !seen[line] {
-				seen[line] = true
-				fingerprints = append(fingerprints, line)
+			if !validGitleaksFingerprint(fingerprint) {
+				skipped++
+				continue
+			}
+			if !seen[fingerprint] {
+				seen[fingerprint] = true
+				fingerprints = append(fingerprints, fingerprint)
 			}
 		}
 		return nil
@@ -212,6 +224,11 @@ func (runner Runner) SecretFingerprints(ctx context.Context) error {
 	}
 	for _, fingerprint := range fingerprints {
 		if _, err := fmt.Fprintln(output, fingerprint); err != nil {
+			return fmt.Errorf("write secret fingerprints: %w", err)
+		}
+	}
+	if skipped > 0 {
+		if _, err := fmt.Fprintf(output, "# %d finding(s) have fingerprints that cannot be .gitleaksignore entries and were not printed\n", skipped); err != nil {
 			return fmt.Errorf("write secret fingerprints: %w", err)
 		}
 	}

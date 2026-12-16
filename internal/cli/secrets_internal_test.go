@@ -132,10 +132,11 @@ func (executor *secretsOnlyExecutor) Run(ctx context.Context, command gates.Comm
 func TestExecuteSecretFingerprintsRefusesContinuousIntegration(t *testing.T) {
 	for _, environment := range []struct{ name, value string }{
 		{"CI", "true"}, {"CI", "1"}, {"GITHUB_ACTIONS", "true"},
+		{"JENKINS_URL", "https://ci.example.invalid/"}, {"TF_BUILD", "True"},
+		{"TEAMCITY_VERSION", "2025.1"}, {"CODEBUILD_BUILD_ID", "build:1"},
 	} {
 		t.Run(environment.name+"="+environment.value, func(t *testing.T) {
-			t.Setenv("CI", "")
-			t.Setenv("GITHUB_ACTIONS", "")
+			clearContinuousIntegration(t)
 			t.Setenv(environment.name, environment.value)
 			root := internalFixture(t)
 			factoryCalled := false
@@ -151,8 +152,8 @@ func TestExecuteSecretFingerprintsRefusesContinuousIntegration(t *testing.T) {
 		})
 	}
 	t.Run("local", func(t *testing.T) {
+		clearContinuousIntegration(t)
 		t.Setenv("CI", "false")
-		t.Setenv("GITHUB_ACTIONS", "")
 		root := internalFixture(t)
 		factoryCalled := false
 		factory := func(string, io.Writer, io.Writer) (gates.Executor, func() error, error) {
@@ -165,4 +166,11 @@ func TestExecuteSecretFingerprintsRefusesContinuousIntegration(t *testing.T) {
 			t.Fatalf("local fingerprint result = %d, stderr=%q, executor=%t", code, stderr.String(), factoryCalled)
 		}
 	})
+}
+
+func clearContinuousIntegration(t *testing.T) {
+	t.Helper()
+	for _, name := range []string{"CI", "GITHUB_ACTIONS", "JENKINS_URL", "TF_BUILD", "TEAMCITY_VERSION", "CODEBUILD_BUILD_ID"} {
+		t.Setenv(name, "")
+	}
 }

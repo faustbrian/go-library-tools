@@ -992,11 +992,17 @@ func executeSourceDocumentation(ctx context.Context, args []string, root string,
 }
 
 // continuousIntegration reports a CI runner, where printing fingerprints of
-// findings into shared logs is refused.
+// findings into shared logs is refused. CI and GITHUB_ACTIONS count unless
+// empty, false or 0; the other markers count whenever they are non-empty.
 func continuousIntegration() bool {
 	for _, name := range []string{"CI", "GITHUB_ACTIONS"} {
 		value := strings.ToLower(strings.TrimSpace(os.Getenv(name)))
 		if value != "" && value != "false" && value != "0" {
+			return true
+		}
+	}
+	for _, name := range []string{"JENKINS_URL", "TF_BUILD", "TEAMCITY_VERSION", "CODEBUILD_BUILD_ID"} {
+		if os.Getenv(name) != "" {
 			return true
 		}
 	}

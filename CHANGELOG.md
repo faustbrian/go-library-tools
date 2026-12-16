@@ -8,10 +8,10 @@ All notable changes to this project are documented in this file.
 
 - Accept a repository-root `.gitleaksignore` in security-enabled checks
   when every entry is an exact gitleaks fingerprint. A
-  `<path>:<rule-id>:<line>` entry suppresses that exact path, rule and line
-  in history and the current tree, so it survives squash merges; a
-  `<commit>:<path>:<rule-id>:<line>` entry suppresses only that commit's
-  history finding. A repository can then clear a reviewed false positive
+  `<path>:<rule-id>:<line>` entry suppresses any finding of that rule at
+  that path and line, whatever its content, in every commit and the current
+  tree, so it survives squash merges; a `<commit>:<path>:<rule-id>:<line>`
+  entry is bound to one commit's history finding. A repository can then clear a reviewed false positive
   without a Tools change or release. Symlinks, oversized files, wildcards,
   path-only or rule-only lines and any other content still fail the gate,
   with a diagnostic that names only the line number. The entries apply in
@@ -19,13 +19,15 @@ All notable changes to this project are documented in this file.
   See [Security](docs/security.md).
 - Add `golib secrets check --print-fingerprints`, which prints the exact
   fingerprint of every remaining secret finding for a `.gitleaksignore`
-  entry, never match or secret text. It refuses to run in CI.
+  entry, never match or secret text. Fingerprints that cannot be entries
+  are only counted. It refuses to run in CI.
 
 ### Changed
 
-- Run the gitleaks history scan without personal or system Git
-  configuration, so log or date settings cannot drop commit attribution
-  from findings.
+- Pin the patch format of the gitleaks history scan with explicit log
+  options, so personal or system Git settings such as `log.date`,
+  `format.pretty` or `color.ui` cannot drop commit attribution or hide
+  findings.
 
 ### Fixed
 

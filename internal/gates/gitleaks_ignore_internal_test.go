@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -170,12 +171,19 @@ func TestLoadRepositoryGitleaksIgnoreRequiresRegularFile(t *testing.T) {
 // path-bound entry clears that exact path, rule and line in history and the
 // current tree, a commit-bound entry clears only that commit's history
 // finding, and printed fingerprints round-trip into a passing ignore file.
-// The process Git configuration is left as the caller has it: the runner
-// itself neutralises personal Git settings for the history scan.
+// A hostile global Git configuration that rewrites log output proves that the
+// history scan pins its own patch format and keeps commit attribution.
 func TestRepositoryGitleaksIgnorePinnedScanner(t *testing.T) {
 	if os.Getenv("GOLIB_GITLEAKS_INTEGRATION") != "1" {
 		t.Skip("opt-in pinned scanner integration")
 	}
+	hostile := filepath.Join(t.TempDir(), "hostile.gitconfig")
+	if err := os.WriteFile(hostile, []byte("[log]\n\tshowSignature = true\n\tdecorate = full\n\tdate = relative\n\tabbrevCommit = true\n"+
+		"[format]\n\tpretty = oneline\n[color]\n\tui = always\n[diff]\n\tnoprefix = true\n\tmnemonicPrefix = true\n\trelative = true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", hostile)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	credential := func(seed string) string {
 		return "api_key=" + strings.Join([]string{seed, "1b2C3d4E5f6G7h8", "I9j0K1l2M3n4O5p6", "Q7r8S9t0U1v2W3x4"}, "") + "\n"
 	}
@@ -235,7 +243,7 @@ func TestRepositoryGitleaksIgnorePinnedScanner(t *testing.T) {
 		}
 	}
 	if len(printed) != 4 || history["a.txt"] == "" || history["b.txt"] == "" || current["a.txt"] == "" || current["b.txt"] == "" {
-		t.Fatalf("printed fingerprints = %q, want commit-bound and path-bound entries for both findings", printed)
+		t.Fatalf("printed fingerprints = %q, want commit-bound and path-bound entries for both findings under a hostile Git configuration", printed)
 	}
 	if err := scan(printed...); err != nil {
 		t.Fatalf("printed fingerprints did not clear their findings: %v", err)
@@ -335,29 +343,29 @@ func singleFinding(err error, stage string) bool {
 		strings.Count(err.Error(), "secret-location ") == 1
 }
 
-// SecretFingerprints prints only validated fingerprints, isolates the history
-// scan from personal Git configuration and refuses scanner output outside the
-// fingerprint format instead of echoing it.
+// SecretFingerprints prints only validated fingerprints, decodes quoted scanner
+// output so a newline in a path cannot forge entries, skips and counts
+// fingerprints that cannot be entries, and refuses unexpected output.
 func TestSecretFingerprintsPrintsOnlyValidatedIdentities(t *testing.T) {
-	for _, scenario := range []string{"findings", "clean", "unexpected output", "scanner failure"} {
+	for _, scenario := range []string{"findings", "clean", "skipped", "unexpected output", "scanner failure"} {
 		t.Run(scenario, func(t *testing.T) {
 			root, _, write, commit := changedSecretFixture(t)
 			write("README.md", "fixture\n")
 			head := commit()
 			const leaked = "api_key=must-not-appear"
-			var environments []map[string]string
 			runner := Runner{Root: root, Executor: workspaceExecutor{directory: t.TempDir(), emptySourceInventory: true, run: func(ctx context.Context, command Command) error {
 				if command.Name == "git" {
-					process := exec.CommandContext(ctx, command.Name, command.Args...)
-					process.Dir, process.Stdout, process.Stderr = command.Dir, command.Stdout, command.Stderr
-					process.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
-					return process.Run()
+					return runFixtureGit(ctx, command)
 				}
 				if !slices.Contains(command.Args, gitleaksTool) {
 					return errors.New("unexpected command")
 				}
-				environments = append(environments, command.Env)
 				history := slices.Contains(command.Args, "git")
+				emit := func(fingerprints ...string) {
+					for _, fingerprint := range fingerprints {
+						_, _ = io.WriteString(command.Stdout, strconv.Quote(fingerprint)+"\n")
+					}
+				}
 				switch scenario {
 				case "clean":
 					return nil
@@ -366,12 +374,20 @@ func TestSecretFingerprintsPrintsOnlyValidatedIdentities(t *testing.T) {
 					return errors.New("exit status 1")
 				case "unexpected output":
 					_, _ = io.WriteString(command.Stdout, leaked+"\n")
-				default:
-					line := "docs/a.md:generic-api-key:3\n"
+				case "skipped":
 					if history {
-						line = head + ":docs/a.md:generic-api-key:3\n" + head + ":docs/a.md:generic-api-key:3\n"
+						emit(head+":docs/a.md:generic-api-key:3",
+							strings.Repeat("a", 64)+":docs/a.md:generic-api-key:3",
+							"docs/forged.md:generic-api-key:9\n"+head+":docs/b.md:generic-api-key:1")
+					} else {
+						emit("docs/a:b.md:generic-api-key:3", "docs/a.md:generic-api-key:3")
 					}
-					_, _ = io.WriteString(command.Stdout, line)
+				default:
+					if history {
+						emit(head+":docs/a.md:generic-api-key:3", head+":docs/a.md:generic-api-key:3")
+					} else {
+						emit("docs/a.md:generic-api-key:3")
+					}
 				}
 				_, _ = io.WriteString(command.Stderr, "exit status 42\n")
 				return errors.New("exit status 1")
@@ -379,12 +395,15 @@ func TestSecretFingerprintsPrintsOnlyValidatedIdentities(t *testing.T) {
 			var output bytes.Buffer
 			runner.Output = &output
 			err := runner.SecretFingerprints(t.Context())
-			if strings.Contains(output.String(), leaked) || (err != nil && strings.Contains(err.Error(), leaked)) {
-				t.Fatalf("scanner text leaked: output=%q error=%v", output.String(), err)
+			if strings.Contains(output.String(), leaked) || strings.Contains(output.String(), "forged") || (err != nil && strings.Contains(err.Error(), leaked)) {
+				t.Fatalf("scanner text leaked or was forged: output=%q error=%v", output.String(), err)
 			}
 			switch scenario {
-			case "findings":
+			case "findings", "skipped":
 				want := head + ":docs/a.md:generic-api-key:3\ndocs/a.md:generic-api-key:3\n"
+				if scenario == "skipped" {
+					want += "# 3 finding(s) have fingerprints that cannot be .gitleaksignore entries and were not printed\n"
+				}
 				if err != nil || output.String() != want {
 					t.Fatalf("printed = %q, error = %v", output.String(), err)
 				}
@@ -400,12 +419,61 @@ func TestSecretFingerprintsPrintsOnlyValidatedIdentities(t *testing.T) {
 					t.Fatalf("%s printed = %q, error = %v", scenario, output.String(), err)
 				}
 			}
-			if len(environments) == 0 || environments[0]["GIT_CONFIG_GLOBAL"] != os.DevNull || environments[0]["GIT_CONFIG_NOSYSTEM"] != "1" {
-				t.Fatalf("history scan environment = %v", environments)
-			}
-			if len(environments) > 1 && environments[1]["GIT_CONFIG_GLOBAL"] != "" {
-				t.Fatalf("current-tree scan environment = %v", environments[1])
-			}
 		})
 	}
+}
+
+// The gate's history scan pins the patch format gitleaks parses through its
+// log options, in full and changed-range runs, without overriding the scanner
+// process's Git configuration.
+func TestGitleaksHistoryScanPinsPatchFormat(t *testing.T) {
+	for _, changed := range []bool{false, true} {
+		root, _, write, commit := changedSecretFixture(t)
+		write("README.md", "base\n")
+		base := commit()
+		write("README.md", "head\n")
+		commit()
+		var history []Command
+		runner := Runner{Root: root, Executor: workspaceExecutor{directory: t.TempDir(), emptySourceInventory: true, run: func(ctx context.Context, command Command) error {
+			if command.Name == "git" {
+				return runFixtureGit(ctx, command)
+			}
+			if slices.Contains(command.Args, "git") {
+				history = append(history, command)
+			}
+			return nil
+		}}}
+		var err error
+		if changed {
+			err = runner.SecretsChanges(t.Context(), base)
+		} else {
+			err = runner.Secrets(t.Context())
+		}
+		if err != nil || len(history) != 1 {
+			t.Fatalf("changed=%t history scans = %d, error = %v", changed, len(history), err)
+		}
+		var options []string
+		for _, argument := range history[0].Args {
+			if value, ok := strings.CutPrefix(argument, "--log-opts="); ok {
+				options = strings.Fields(value)
+			}
+		}
+		for _, want := range strings.Fields(gitleaksLogFormatOptions) {
+			if !slices.Contains(options, want) {
+				t.Fatalf("changed=%t log options %q lack %q", changed, options, want)
+			}
+		}
+		for name := range history[0].Env {
+			if strings.HasPrefix(name, "GIT_") {
+				t.Fatalf("changed=%t history scan overrides the scanner's Git environment: %q", changed, name)
+			}
+		}
+	}
+}
+
+func runFixtureGit(ctx context.Context, command Command) error {
+	process := exec.CommandContext(ctx, command.Name, command.Args...)
+	process.Dir, process.Stdout, process.Stderr = command.Dir, command.Stdout, command.Stderr
+	process.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	return process.Run()
 }
