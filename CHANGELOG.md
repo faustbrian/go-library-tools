@@ -4,8 +4,20 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- Run glippy as the lint floor in place of golangci-lint, NilAway and
+  standalone Staticcheck. `golib check` builds a pinned glippy and runs it in
+  every lint-enabled module with one canonical embedded configuration that
+  keeps every check of the earlier floor. Each module commits a shrink-only
+  `.glippy-baseline.json`: new findings fail, and fixed findings fail as stale
+  until the baseline is regenerated. A module's own `.golangci.yml` is no
+  longer run. See [Verification](docs/verification.md#lint-floor).
+
 ### Added
 
+- Add `golib lint baseline [--all|--module <directory>]`, which writes each
+  selected lint-enabled module's baseline and checks the floor passes with it.
 - Add `golib skill generate` and `golib skill check`, which render the
   `using-golib` agent skill for applications that consume golib modules from
   the consumer catalog, and check in the generated skill under

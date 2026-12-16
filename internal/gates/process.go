@@ -165,6 +165,9 @@ func newProcessExecutor(repositoryRoot string, stdout, stderr io.Writer, files t
 		"GOTMPDIR":            filepath.Join(task, "go-tmp"),
 		"GOBIN":               filepath.Join(task, "bin"),
 		"GOLANGCI_LINT_CACHE": filepath.Join(task, "golangci-lint"),
+		// glippy keeps its analysis cache on by default in the user cache
+		// directory; the lint floor's results stay in the invocation instead.
+		"GLIPPY_CACHE_DIR": filepath.Join(task, "glippy"),
 	}
 	runtimeCaches := map[string]string{
 		"GOCACHE":             filepath.Join(task, "runtime-go-build"),

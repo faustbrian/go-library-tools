@@ -185,13 +185,17 @@ Core commands:
   metadata, security, tag collision and proxy-consumption work to exactly
   one independently releasable module. Repository structure and specification
   integrity remain repository-wide prerequisites.
+- `golib lint baseline [--all|--module DIR]` writes each selected lint-enabled
+  module's `.glippy-baseline.json` from its current findings under the
+  [lint floor](verification.md#lint-floor).
 - `golib upgrade plan|apply --version VERSION --workflow-sha SHA
   --checksums-sha256 DIGEST [--json]` validates and updates the tool version,
   release checksum-set digest, reusable-workflow reference, and workflow input
   as one coordinated change. `plan` never writes files.
 
 Selection and output ordering are deterministic. Required gates fail closed,
-including the [lint floor](verification.md#lint-floor) and its NilAway findings.
+including the [lint floor](verification.md#lint-floor) and its findings beyond
+each module's baseline.
 
 The process converts interrupts and termination requests into command-context
 cancellation. Long-running tools and service leases receive that context;

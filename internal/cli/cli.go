@@ -62,6 +62,7 @@ Usage:
 	golib mutation import --module <directory> --archive <path> --ledger <path>
   golib api check
   golib api update
+  golib lint baseline [--all|--module <directory>]
   golib docs check [--module <directory>]
   golib docs check --local
   golib docs check --navigation
@@ -318,6 +319,17 @@ func executeContext(ctx context.Context, args []string, workingDirectory string,
 			return failure(stderr, fmt.Errorf("write consumer inventory: %w", err))
 		}
 		return 0
+	case "lint":
+		if len(args) < 2 || args[1] != "baseline" {
+			return usage(stderr, "usage: golib lint baseline [--all|--module <directory>]")
+		}
+		selection, usageError := moduleSelection(args[2:], catalog.Modules)
+		if usageError != nil {
+			return usage(stderr, "usage: golib lint baseline [--all|--module <directory>]")
+		}
+		return withExecutor(root, stdout, stderr, createExecutor, func(executor gates.Executor) error {
+			return (gates.Runner{Root: root, Catalog: catalog, Policy: policy, Executor: executor, Output: stdout}).LintBaselines(ctx, selection)
+		})
 	case "api":
 		if len(args) < 2 || (args[1] != "check" && args[1] != "update") {
 			return usage(stderr, "usage: golib api <check|update> [--module <directory>]")
