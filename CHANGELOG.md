@@ -15,6 +15,11 @@ All notable changes to this project are documented in this file.
   rule, which is removed together with the 16 exact allowlist entries the
   new scope made redundant. See [Security](docs/security.md).
 
+### Fixed
+
+- New decision-digest changelog lines no longer need a secrets-policy edit or
+  a tools release; `generic-api-key` no longer runs on Markdown.
+
 ## 2.9.0 - 2026-12-16
 
 Recorded as a prepared release candidate on this date; public availability
