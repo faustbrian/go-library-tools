@@ -869,23 +869,17 @@ func TestGeneratedGitleaksPolicyIntegration(t *testing.T) {
 	allowed := strings.Join([]string{"sk_", "test_", "0123456789abcdef", "ghijklmnopqrstuv"}, "")
 	alternateStripe := strings.Join([]string{"sk_", "test_", "0123456789abcdef", "ghijklmnopqrstuw"}, "")
 	githubPAT := strings.Join([]string{"gh", "p_", "A1b2C3d4E5f6", "G7h8I9j0K1l2", "M3n4O5p6Q7r8"}, "")
-	httpSignatureFixture := strings.Join([]string{
-		"01234567", "89abcdef", "01234567", "89abcdef",
-		"01234567", "89abcdef", "01234567", "89abcdef",
-	}, "")
 	confluentFixtures := []string{
 		strings.Join([]string{"67b4c198", "5e70a7ae", "a45d754e", "14be8468", "83a37ccd", "073d76e5", "99d71900", "4af0ea37"}, ""),
 		strings.Join([]string{"4c9ab0b7", "2db6bcd6", "a6f90cd8", "e638e7f2", "80708c95", "18128b59", "33a9a904", "ad072ff7"}, ""),
 		strings.Join([]string{"c92530ae", "87091474", "8c82e238", "b72ff1d3", "c60c2ec0", "360150b0", "1863750e", "6dad0ac1"}, ""),
 	}
-	alternateHTTPFixture := httpSignatureFixture[:len(httpSignatureFixture)-1] + "e"
 	alternateConfluentFixture := confluentFixtures[0][:len(confluentFixtures[0])-1] + "8"
 
 	t.Run("exact tuple in history and current tree", func(t *testing.T) {
 		root, configPath := gitleaksRepository(t, map[string]string{
-			"internal/inventory/inventory_test.go":      allowed,
-			".gitleaks.toml":                            "malformed = [",
-			"differential/shared-corpus/corpus_test.go": `const deterministicSigningKey = "` + httpSignatureFixture + `"`,
+			"internal/inventory/inventory_test.go": allowed,
+			".gitleaks.toml":                       "malformed = [",
 			"providers/confluent/CHANGELOG.md": strings.Join([]string{
 				"CONFLUENT-DEC-001 sha256:" + confluentFixtures[0],
 				"CONFLUENT-DEC-002 sha256:" + confluentFixtures[1],
@@ -973,27 +967,6 @@ func TestGeneratedGitleaksPolicyIntegration(t *testing.T) {
 			assertExactAbsent: true,
 		},
 		{
-			name: "http signature fixture value mismatch",
-			files: map[string]string{
-				"differential/shared-corpus/corpus_test.go": `const deterministicSigningKey = "` + alternateHTTPFixture + `"`,
-			},
-			wantRules: []string{"generic-api-key"},
-		},
-		{
-			name: "http signature fixture path mismatch",
-			files: map[string]string{
-				"differential/shared-corpus/other_test.go": `const deterministicSigningKey = "` + httpSignatureFixture + `"`,
-			},
-			wantRules: []string{"generic-api-key"},
-		},
-		{
-			name: "http signature fixture rule mismatch",
-			files: map[string]string{
-				"differential/shared-corpus/corpus_test.go": githubPAT,
-			},
-			wantRules: []string{"github-pat"},
-		},
-		{
 			name: "confluent fixture value mismatch",
 			files: map[string]string{
 				"providers/confluent/CHANGELOG.md": "CONFLUENT-DEC-001 sha256:" + alternateConfluentFixture,
@@ -1022,7 +995,7 @@ func TestGeneratedGitleaksPolicyIntegration(t *testing.T) {
 				if err == nil {
 					t.Fatalf("gitleaks %s error = nil", mode)
 				}
-				for _, secret := range []string{allowed, alternateStripe, githubPAT, httpSignatureFixture, alternateHTTPFixture, confluentFixtures[0], alternateConfluentFixture} {
+				for _, secret := range []string{allowed, alternateStripe, githubPAT, confluentFixtures[0], alternateConfluentFixture} {
 					if strings.Contains(output, secret) {
 						t.Fatalf("gitleaks %s output disclosed a synthetic secret: %q", mode, output)
 					}

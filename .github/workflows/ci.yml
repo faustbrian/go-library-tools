@@ -326,13 +326,9 @@ jobs:
               internal/gates/gitleaks_sources.go internal/gates/secrets_changes.go \
               internal/gates/gitleaks_ignore.go internal/gates/gitleaks_ignore_internal_test.go \
               internal/gates/secrets_changes_internal_test.go \
-              internal/gates/ethereum_trie_fixture_policy_internal_test.go \
-              internal/gates/jsonapi_digest_policy_hosted_test.go \
-              internal/gates/decision_digest_policy_internal_test.go \
-              internal/gates/auth_metadata_policy_internal_test.go \
+              internal/gates/generic_key_scope_policy_internal_test.go \
               internal/gates/public_password_github_metadata_policy_internal_test.go \
               internal/gates/public_policy_source_history_internal_test.go \
-              internal/gates/openapi_digest_policy_internal_test.go \
               internal/gates/identity_evidence_policy_internal_test.go \
               internal/gates/identity_source_policy_internal_test.go \
               internal/gates/github_public_examples_policy_internal_test.go .github/workflows/ci.yml; then
@@ -346,7 +342,7 @@ jobs:
           export GOTMPDIR="${task}/tmp" TMPDIR="${task}/tmp"
           test "$(go env GOVERSION)" = go1.27.5
           go test -p=1 ./internal/gates \
-            -run '^(TestChangedSecretsPinnedScannerRetainsFindings|TestPullRequestAndFullHistorySecretScopesPinnedScanner|TestRepositoryGitleaksIgnorePinnedScanner|TestEthereumTrieFixturePolicyHosted|TestJSONAPIDecisionDigestPolicyHosted|TestDecisionDigestRecordsPassWithoutPerDigestEntries|TestOpenAPIDecisionDigestPolicyIntegration|TestIdentityEvidencePolicyPinnedScanner|TestIdentitySourcePolicyPinnedScanner|TestGitHubPublicExamplesPolicyIntegration|TestPublicPasswordAndGitHubMetadataPinnedScanner|TestPublicPolicySourceHistoryPinnedScanner|TestEmbeddedGitleaksPolicyPinnedScanner)$' -count=1 -timeout=15m
+            -run '^(TestChangedSecretsPinnedScannerRetainsFindings|TestPullRequestAndFullHistorySecretScopesPinnedScanner|TestRepositoryGitleaksIgnorePinnedScanner|TestGenericAPIKeyScopePinnedScanner|TestIdentityEvidencePolicyPinnedScanner|TestIdentitySourcePolicyPinnedScanner|TestGitHubPublicExamplesPolicyIntegration|TestPublicPasswordAndGitHubMetadataPinnedScanner|TestPublicPolicySourceHistoryPinnedScanner|TestEmbeddedGitleaksPolicyPinnedScanner)$' -count=1 -timeout=15m
 
   compatibility-consumer-scope:
     name: Compatibility consumer scope
