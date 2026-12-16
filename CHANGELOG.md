@@ -19,6 +19,14 @@ All notable changes to this project are documented in this file.
   catalog stays frozen as the compatibility cohort catalog, and the ecosystem
   guides now point consumers at the current one.
 
+### Fixed
+
+- `golib source-docs check` no longer reads generic type arguments in
+  doc-comment code blocks, such as `CompileTags[Signup](limits)` in an
+  example, as comment links. It now checks links only in the text that
+  `go/doc/comment` treats as prose: headings, paragraphs, list items and link
+  definitions. Broken links in that text are still reported.
+
 ## 2.8.0 - 2026-12-15
 
 Recorded as a prepared release candidate on this date; public availability

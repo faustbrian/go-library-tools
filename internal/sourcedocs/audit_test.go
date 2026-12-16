@@ -570,3 +570,57 @@ func FuzzCommentStructure(f *testing.F) {
 func pathIsUnsafe(name string) bool {
 	return name == "" || strings.HasPrefix(name, "../") || filepath.IsAbs(name) || strings.ContainsAny(name, "\x00\r\n")
 }
+
+func TestCommentLinksIgnoreDocCommentCodeBlocks(t *testing.T) {
+	root := trackedFixture(t, map[string]string{
+		"go.mod": "module example\n",
+		"doc.go": "// Package example compiles a plan once at startup:\n" +
+			"//\n" +
+			"//\tplan, err := structplan.CompileTags[Signup](validation.DefaultLimits())\n" +
+			"//\tlabels[key]: value\n" +
+			"//\n" +
+			"// Then it validates requests.\n" +
+			"package example\n",
+		"api.go": "package example\n" +
+			"// Handle shows a generic call right after the paragraph:\n" +
+			"//\n" +
+			"//\tout := Map[Request](input)\n" +
+			"func Handle() {}\n",
+	})
+	report, err := Audit(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := codes(report); slices.Contains(got, "comment-link") {
+		t.Fatalf("code-block generic arguments were read as comment links: %v", got)
+	}
+}
+
+func TestCommentLinksStillCheckParagraphTextAroundCodeBlocks(t *testing.T) {
+	root := trackedFixture(t, map[string]string{
+		"go.mod": "module example\n",
+		"doc.go": "// Package example links [a guide](missing.md) before code:\n" +
+			"//\n" +
+			"//\tplan := structplan.CompileTags[Signup](limits)\n" +
+			"//\n" +
+			"// After the code see [the spec](also-missing.md).\n" +
+			"//\n" +
+			"// [defs]: not-there.md\n" +
+			"package example\n",
+		"present.md": "present\n",
+		"api.go": "package example\n" +
+			"// Good links [present](present.md) and https://example.org/spec.\n" +
+			"func Good() {}\n",
+	})
+	report, err := Audit(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for _, finding := range report.Findings {
+		counts[finding.Path+":"+finding.Code]++
+	}
+	if counts["doc.go:comment-link"] != 3 || counts["api.go:comment-link"] != 0 {
+		t.Fatalf("comment-link findings = %v, want three in doc.go paragraph text and none in api.go", counts)
+	}
+}

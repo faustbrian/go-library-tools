@@ -2,6 +2,7 @@ package sourcedocs
 
 import (
 	"go/ast"
+	"go/doc/comment"
 	"go/token"
 	"net/url"
 	"path"
@@ -411,7 +412,7 @@ func validCommentLink(root, relative, target string) bool {
 }
 
 func checkLinks(root string, file parsedFile, group *ast.CommentGroup, report *Report) {
-	text := group.Text()
+	text := linkCheckedText(group.Text())
 	for _, match := range linkPattern.FindAllStringSubmatch(text, maximumFindings+1) {
 		target := match[1]
 		if target == "" {
@@ -610,4 +611,62 @@ func inspectGeneratorArguments(root, directory string, args []string, tracked ma
 		return generatorAvailable
 	}
 	return generatorUnknown
+}
+
+// linkCheckedText returns the doc-comment text that go/doc/comment does not
+// treat as code: headings, paragraphs, list items and link definitions. Code
+// blocks are preformatted text, so generic type arguments in an example are
+// not links:
+//
+//	plan, err := structplan.CompileTags[Signup](limits)
+func linkCheckedText(source string) string {
+	var parser comment.Parser
+	document := parser.Parse(source)
+	var builder strings.Builder
+	var writeText func([]comment.Text)
+	writeText = func(texts []comment.Text) {
+		for _, text := range texts {
+			switch text := text.(type) {
+			case comment.Plain:
+				builder.WriteString(string(text))
+			case comment.Italic:
+				builder.WriteString(string(text))
+			case *comment.Link:
+				if text.Auto {
+					writeText(text.Text)
+					continue
+				}
+				builder.WriteString("[")
+				writeText(text.Text)
+				builder.WriteString("]")
+			case *comment.DocLink:
+				builder.WriteString("[")
+				writeText(text.Text)
+				builder.WriteString("]")
+			}
+		}
+	}
+	var writeBlocks func([]comment.Block)
+	writeBlocks = func(blocks []comment.Block) {
+		for _, block := range blocks {
+			switch block := block.(type) {
+			case *comment.Heading:
+				writeText(block.Text)
+			case *comment.Paragraph:
+				writeText(block.Text)
+			case *comment.List:
+				for _, item := range block.Items {
+					writeBlocks(item.Content)
+				}
+			case *comment.Code:
+				continue
+			}
+			builder.WriteString("\n")
+		}
+	}
+	writeBlocks(document.Content)
+	for _, definition := range document.Links {
+		builder.WriteString("[" + definition.Text + "]: " + definition.URL + "\n")
+	}
+	return builder.String()
 }
