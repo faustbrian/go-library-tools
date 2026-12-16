@@ -577,7 +577,7 @@ func TestCommentLinksIgnoreDocCommentCodeBlocks(t *testing.T) {
 		"doc.go": "// Package example compiles a plan once at startup:\n" +
 			"//\n" +
 			"//\tplan, err := structplan.CompileTags[Signup](validation.DefaultLimits())\n" +
-			"//\tlabels[key]: value\n" +
+			"//\t[key]: value\n" +
 			"//\n" +
 			"// Then it validates requests.\n" +
 			"package example\n",
@@ -622,5 +622,64 @@ func TestCommentLinksStillCheckParagraphTextAroundCodeBlocks(t *testing.T) {
 	}
 	if counts["doc.go:comment-link"] != 3 || counts["api.go:comment-link"] != 0 {
 		t.Fatalf("comment-link findings = %v, want three in doc.go paragraph text and none in api.go", counts)
+	}
+}
+
+func TestCommentLinksDoNotReadListItemsAsDefinitions(t *testing.T) {
+	root := trackedFixture(t, map[string]string{
+		"go.mod": "module example\n",
+		"doc.go": "// Package example names its types:\n" +
+			"//   - [Config]: the configuration type.\n" +
+			"//   - [Client]: sends requests.\n" +
+			"//\n" +
+			"// In order:\n" +
+			"//  1. [Client]: sends requests.\n" +
+			"//  2. [x]: ftp://h\n" +
+			"package example\n",
+	})
+	report, err := Audit(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := codes(report); slices.Contains(got, "comment-link") {
+		t.Fatalf("list items were read as link definitions: %v", got)
+	}
+}
+
+// Each fixture counts comment-link findings exactly, so dropping the link
+// definition pass, the auto-link text or the full-text credential scan
+// changes the count.
+func TestCommentLinksCheckDefinitionsAutoLinksAndCredentialURLs(t *testing.T) {
+	tests := []struct {
+		name, doc string
+		want      int
+	}{
+		// The definition fails resolution and the credential URL scan.
+		{"definition", "// Package example cites [x].\n//\n// [x]: https://u:p@h\n", 2},
+		// The parenthesized URL is an auto-link; it fails resolution and the scan.
+		{"auto-link in markdown link", "// Package example cites [spec](https://u:p@h/spec).\n", 2},
+		{"bare credential URL in prose", "// Package example fetches https://u:p@h/data.\n", 1},
+		{"credential URL in a code block", "// Package example fetches:\n//\n//\tget(\"https://user:token@host/data\")\n", 1},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			root := trackedFixture(t, map[string]string{
+				"go.mod": "module example\n",
+				"doc.go": test.doc + "package example\n",
+			})
+			report, err := Audit(t.Context(), root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := 0
+			for _, code := range codes(report) {
+				if code == "comment-link" {
+					got++
+				}
+			}
+			if got != test.want {
+				t.Fatalf("comment-link findings = %d, want %d (%v)", got, test.want, codes(report))
+			}
+		})
 	}
 }

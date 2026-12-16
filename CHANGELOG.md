@@ -25,7 +25,10 @@ All notable changes to this project are documented in this file.
   doc-comment code blocks, such as `CompileTags[Signup](limits)` in an
   example, as comment links. It now checks links only in the text that
   `go/doc/comment` treats as prose: headings, paragraphs, list items and link
-  definitions. Broken links in that text are still reported.
+  definitions. Broken links in that text are still reported, a list item
+  such as `- [Client]: sends requests.` is not read as a link definition, and
+  URLs with embedded credentials are still reported anywhere, code blocks
+  included.
 
 ## 2.8.0 - 2026-12-15
 
