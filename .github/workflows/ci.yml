@@ -326,7 +326,8 @@ jobs:
               internal/gates/gitleaks_sources.go internal/gates/secrets_changes.go \
               internal/gates/gitleaks_ignore.go internal/gates/gitleaks_ignore_internal_test.go \
               internal/gates/compiler_tools.go internal/gates/process.go \
-              internal/cli/cli.go \
+              internal/cli/cli.go internal/gates/source_walk.go \
+              internal/gates/process_unix.go internal/gates/runner_internal_test.go \
               internal/gates/secrets_changes_internal_test.go \
               internal/gates/generic_key_scope_policy_internal_test.go \
               internal/gates/public_password_github_metadata_policy_internal_test.go \

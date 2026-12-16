@@ -49,9 +49,9 @@ All notable changes to this project are documented in this file.
   default attributes, `GIT_DIFF_OPTS` and init templates are disabled. The
   history snapshot is created from an empty template, and its own init,
   fetch and object checks run with the same configuration isolation; the
-  bundle that reads the caller's repository keeps the caller's Git
-  environment and reports an untrusted-ownership refusal with a fixed
-  message. A local scan
+  history inventory and bundle that read the caller's repository keep the
+  caller's Git environment and report an untrusted-ownership refusal with a
+  fixed message. A local scan
   therefore ignores personal and system Git configuration, attributes,
   templates and command-scope configuration that could drop findings, the
   root commit or commit attribution, while the scanner's module download

@@ -148,9 +148,10 @@ same configuration isolation (dropped `GIT_*` variables, empty `HOME` and
 settings such as `url.insteadOf` cannot change the snapshot either. Only the
 bundle that reads the caller's repository keeps the caller's Git environment,
 so its `safe.directory`, credential helpers and partial-clone transport still
-apply; a refusal because Git does not trust the repository's ownership is
-reported as "history bundle creation failed: repository ownership not trusted
-by git" without echoing paths. A local scan therefore ignores personal and system Git
+apply. The history inventory and the bundle run with `LC_ALL=C`; when Git
+refuses either because it does not trust the repository's ownership, the gate
+reports "repository ownership not trusted by git" without echoing Git's
+message or paths. A local scan therefore ignores personal and system Git
 configuration, attributes (including the XDG default
 `~/.config/git/attributes`), templates and command-scope configuration, such
 as log formats, `log.showRoot`, `core.bigFileThreshold` or an attributes file

@@ -63,9 +63,18 @@ func (runner Runner) preflightGitleaksHistory(ctx context.Context, limits securi
 			args = []string{"-C", runner.Root, "cat-file", "--batch-all-objects", "--batch-check=%(objectsize)"}
 		}
 		stdout := &sourceInventoryOutput{limit: maximumSecurityProcessOutput}
-		stderr := &boundedProcessOutput{limit: maximumSecurityProcessOutput}
-		if err := runner.Executor.Run(ctx, Command{Name: "git", Args: args, Dir: runner.Root, Stdout: stdout, Stderr: stderr, boundedScanner: true}); err != nil || stdout.didOverflow() || stderr.didOverflow() {
-			return errors.Join(sourceCommandError{class: "gitleaks history inventory failed or exceeded output limit", cause: err}, ctx.Err())
+		stderr := &sourceInventoryOutput{}
+		stderr.limit = maximumSecurityProcessOutput
+		err := runner.Executor.Run(ctx, Command{Name: "git", Args: args, Dir: runner.Root, Env: gitClassifiedEnvironment(), Stdout: stdout, Stderr: stderr, boundedScanner: true})
+		refused := gitOwnershipRefused(err, stderr)
+		clear(stderr.data.Bytes())
+		stderr.data.Reset()
+		if err != nil || stdout.didOverflow() || stderr.didOverflow() {
+			class := "gitleaks history inventory failed or exceeded output limit"
+			if refused {
+				class = "gitleaks history inventory failed: repository ownership not trusted by git"
+			}
+			return errors.Join(sourceCommandError{class: class, cause: err}, ctx.Err())
 		}
 		count := 0
 		var total int64
@@ -91,6 +100,19 @@ func (runner Runner) preflightGitleaksHistory(ctx context.Context, limits securi
 		}
 	}
 	return nil
+}
+
+// gitClassifiedEnvironment keeps Git's messages in English for the commands
+// whose stderr is classified (never echoed); they otherwise keep the caller's
+// Git environment because they read the caller's repository.
+func gitClassifiedEnvironment() map[string]string {
+	return map[string]string{"LC_ALL": "C"}
+}
+
+// gitOwnershipRefused reports Git refusing a repository it does not trust,
+// from bounded stderr that is classified and never echoed.
+func gitOwnershipRefused(err error, stderr *sourceInventoryOutput) bool {
+	return err != nil && !stderr.didOverflow() && strings.Contains(stderr.String(), "dubious ownership")
 }
 
 type gitleaksSources struct {
@@ -180,11 +202,11 @@ func (runner Runner) createGitleaksSourcesWithFiles(ctx context.Context, files g
 		bundleRef, fetchRef = "HEAD", "HEAD:refs/golib-source/head"
 		bundleArguments = append([]string{"--no-replace-objects", "-c", "core.fsmonitor=false"}, bundleArguments...)
 	}
-	err = runner.Executor.Run(ctx, Command{Name: "git", Args: append(bundleArguments, bundleRef), Dir: workspace.TemporaryDirectory(), Stdout: boundedBundle, Stderr: stderr, boundedScanner: true})
+	err = runner.Executor.Run(ctx, Command{Name: "git", Args: append(bundleArguments, bundleRef), Dir: workspace.TemporaryDirectory(), Env: gitClassifiedEnvironment(), Stdout: boundedBundle, Stderr: stderr, boundedScanner: true})
 	closeErr := bundle.Close()
 	if err != nil || closeErr != nil || ctx.Err() != nil || boundedBundle.didOverflow() || stderr.didOverflow() {
 		class := "bounded history bundle creation failed"
-		if err != nil && !stderr.didOverflow() && strings.Contains(stderr.String(), "dubious ownership") {
+		if gitOwnershipRefused(err, stderr) {
 			class = "history bundle creation failed: repository ownership not trusted by git"
 		}
 		return gitleaksSources{}, nil, errors.Join(sourceCommandError{class: class, cause: err}, ctx.Err(), cleanup())

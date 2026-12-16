@@ -604,7 +604,7 @@ func TestGitleaksScannerIsolatedFromCallerGitConfiguration(t *testing.T) {
 			for _, command := range snapshot {
 				if slices.Contains(command.Args, "bundle") {
 					// Reading the caller's repository keeps the caller's Git setup.
-					if len(command.Env) != 0 || command.isolatedGit {
+					if !maps.Equal(command.Env, map[string]string{"LC_ALL": "C"}) || command.isolatedGit {
 						t.Fatalf("bundle environment = %v (isolated %t), want the caller's", command.Env, command.isolatedGit)
 					}
 					continue
@@ -680,18 +680,26 @@ func TestProcessEnvironmentIsolatesInheritedGitVariables(t *testing.T) {
 	}
 }
 
-// A bundle refused for repository ownership reports a stable class without
-// echoing Git's message or the repository path; other failures stay generic.
+// A history inventory or bundle refused for repository ownership reports a
+// stable class without echoing Git's message or the repository path, and both
+// run with LC_ALL=C so the match holds under translated locales; other
+// failures stay generic.
 func TestHistoryBundleOwnershipRefusalIsClassified(t *testing.T) {
-	for _, scenario := range []struct{ stderr, want string }{
-		{"fatal: detected dubious ownership in repository at '/private/owner-marker'\n", "history bundle creation failed: repository ownership not trusted by git"},
-		{"fatal: private-failure-marker\n", "bounded history bundle creation failed"},
+	const dubious = "fatal: detected dubious ownership in repository at '/private/owner-marker'\n"
+	for _, scenario := range []struct{ step, stderr, want string }{
+		{"for-each-ref", dubious, "gitleaks history inventory failed: repository ownership not trusted by git"},
+		{"for-each-ref", "fatal: private-failure-marker\n", "gitleaks history inventory failed or exceeded output limit"},
+		{"bundle", dubious, "history bundle creation failed: repository ownership not trusted by git"},
+		{"bundle", "fatal: private-failure-marker\n", "bounded history bundle creation failed"},
 	} {
 		root, _, write, commit := changedSecretFixture(t)
 		write("README.md", "fixture\n")
 		commit()
 		runner := Runner{Root: root, Executor: workspaceExecutor{directory: t.TempDir(), emptySourceInventory: true, run: func(ctx context.Context, command Command) error {
-			if command.Name == "git" && slices.Contains(command.Args, "bundle") {
+			if command.Name == "git" && (slices.Contains(command.Args, "for-each-ref") || slices.Contains(command.Args, "bundle")) && command.Env["LC_ALL"] != "C" {
+				t.Errorf("classified Git command %q runs without LC_ALL=C", command.Args)
+			}
+			if command.Name == "git" && slices.Contains(command.Args, scenario.step) {
 				_, _ = io.WriteString(command.Stderr, scenario.stderr)
 				return errors.New("exit status 128")
 			}
@@ -702,7 +710,7 @@ func TestHistoryBundleOwnershipRefusalIsClassified(t *testing.T) {
 		}}}
 		err := runner.Secrets(t.Context())
 		if err == nil || !strings.Contains(err.Error(), scenario.want) || strings.Contains(err.Error(), "marker") {
-			t.Fatalf("bundle failure = %v, want %q", err, scenario.want)
+			t.Fatalf("%s failure = %v, want %q", scenario.step, err, scenario.want)
 		}
 	}
 }
