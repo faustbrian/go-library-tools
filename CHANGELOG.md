@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Added
+
+- Accept a repository-root `.gitleaksignore` in security-enabled checks
+  when every entry is an exact gitleaks fingerprint:
+  `<commit>:<path>:<rule-id>:<line>` for a history finding or
+  `<path>:<rule-id>:<line>` for a current-tree finding. A repository can
+  then clear a reviewed false positive without a Tools change or release.
+  Symlinks, oversized files, wildcards, path-only or rule-only lines and
+  any other content still fail the gate, with a diagnostic that names only
+  the line number. Commit-bound entries apply only to the history scan and
+  path-bound entries only to the current-tree scan, in full and
+  changed-range runs. Inline `gitleaks:allow` stays ignored. See
+  [Security](docs/security.md).
+
 ### Fixed
 
 - The secrets gate no longer needs a policy entry for each new decision

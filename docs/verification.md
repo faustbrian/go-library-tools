@@ -75,8 +75,10 @@ repository-owned `.gitleaks.toml`. The generated configuration is task-owned
 and removed after the scan. Its narrow conjunction allowlists cover only
 centrally justified tool identities and exact synthetic security-test fixtures;
 all other tracked and untracked repository paths remain in scope.
-Security-enabled checks reject a repository-owned `.gitleaksignore`, and both
-scan modes ignore inline `gitleaks:allow` directives.
+Security-enabled checks accept a repository-root `.gitleaksignore` only when
+it holds exact gitleaks finding fingerprints, and fail on anything else (see
+[Security](security.md)). Both scan modes ignore inline `gitleaks:allow`
+directives.
 
 Security-record validation registers its embedded schemas under an absolute
 in-memory resource identity. Validating an absolute document directory does

@@ -213,7 +213,7 @@ func TestSecurityOrchestrationIgnoreInspectionFailureIsCategorical(t *testing.T)
 	if err := os.WriteFile(root, []byte("inert"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := rejectRepositoryGitleaksIgnore(root); err == nil || err.Error() != "inspect repository-owned .gitleaksignore" {
+	if _, err := loadRepositoryGitleaksIgnore(root); err == nil || err.Error() != "inspect repository-owned .gitleaksignore" {
 		t.Fatalf("ignore inspection failure = %v", err)
 	}
 }

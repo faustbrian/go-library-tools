@@ -106,8 +106,6 @@ type Command struct {
 
 const maximumSecurityProcessOutput = 4 << 20
 
-var errRepositoryGitleaksIgnore = errors.New("security-policy: repository-owned .gitleaksignore is not permitted for security-enabled checks")
-
 type boundedProcessOutput struct {
 	mutex    sync.Mutex
 	limit    int
@@ -628,7 +626,7 @@ func (runner Runner) preflightSecurityPolicies(ctx context.Context, output io.Wr
 		return module.Gates["security"]
 	})
 	if securityEnabled {
-		if err := rejectRepositoryGitleaksIgnore(runner.Root); err != nil {
+		if _, err := loadRepositoryGitleaksIgnore(runner.Root); err != nil {
 			return err
 		}
 	}
@@ -744,12 +742,17 @@ func (runner Runner) runRepositorySecrets(ctx context.Context, output io.Writer,
 	if err != nil {
 		return err
 	}
-	if err := rejectRepositoryGitleaksIgnore(runner.Root); err != nil {
+	ignore, err := loadRepositoryGitleaksIgnore(runner.Root)
+	if err != nil {
 		return errors.Join(err, cleanupSecrets())
 	}
 	sources, cleanupSources, err := runner.createGitleaksSources(ctx)
 	if err != nil {
 		return errors.Join(err, cleanupSecrets())
+	}
+	historyIgnore, currentIgnore, err := writeGitleaksIgnores(sources.ignoreRoot, ignore)
+	if err != nil {
+		return errors.Join(err, cleanupSources(), cleanupSecrets())
 	}
 	logOptions := "--all"
 	if runner.secretChanges != nil {
@@ -758,13 +761,13 @@ func (runner Runner) runRepositorySecrets(ctx context.Context, output io.Writer,
 	if err := runner.securityTool(ctx, output, attribution, "secrets-history", sources.history,
 		"github.com/zricethezav/gitleaks/v8@"+gitleaksVersion,
 		"git", ".", "--config", configPath, "--log-opts="+logOptions, "--ignore-gitleaks-allow",
-		"--gitleaks-ignore-path", sources.ignoreRoot, "--no-banner", "--redact"); err != nil {
+		"--gitleaks-ignore-path", historyIgnore, "--no-banner", "--redact"); err != nil {
 		return errors.Join(err, cleanupSources(), cleanupSecrets())
 	}
 	if err := runner.securityTool(ctx, output, attribution, "secrets-current-tree", sources.current,
 		"github.com/zricethezav/gitleaks/v8@"+gitleaksVersion,
 		"dir", ".", "--config", configPath, "--ignore-gitleaks-allow",
-		"--gitleaks-ignore-path", sources.ignoreRoot, "--no-banner", "--redact"); err != nil {
+		"--gitleaks-ignore-path", currentIgnore, "--no-banner", "--redact"); err != nil {
 		return errors.Join(err, cleanupSources(), cleanupSecrets())
 	}
 	if err := cleanupSources(); err != nil {
@@ -774,20 +777,6 @@ func (runner Runner) runRepositorySecrets(ctx context.Context, output io.Writer,
 		return fmt.Errorf("remove temporary gitleaks config: %w", err)
 	}
 	return nil
-}
-
-func rejectRepositoryGitleaksIgnore(root string) error {
-	info, err := os.Lstat(filepath.Join(root, ".gitleaksignore"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return errors.New("inspect repository-owned .gitleaksignore")
-	}
-	if info.IsDir() {
-		return nil
-	}
-	return errRepositoryGitleaksIgnore
 }
 
 func checkSecuritySuppressions(root string) error {

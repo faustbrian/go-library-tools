@@ -73,12 +73,28 @@ Security-enabled modules run pinned govulncheck, standalone gosec, a centrally
 owned go-analysis security policy, full-history gitleaks with a centrally owned
 configuration, a current-tree scan that includes existing generated artifacts, license
 checks during ordinary local/PR checks as well as the full gate. Only the full
-gate adds SBOM generator validation. Repository-owned `.gitleaksignore` files
-are rejected before execution,
-and inline `gitleaks:allow` directives are ignored by both scans. Source-level
-native gosec suppressions must name exact rules and include a reason, while
-`nolint:gosec` explanations must appear on the same comment line. A consumer
-cannot silently widen the shared policy. glippy's `nil-flow` rule runs as a
+gate adds SBOM generator validation. Inline `gitleaks:allow` directives are
+ignored by both scans. Source-level native gosec suppressions must name exact
+rules and include a reason, while `nolint:gosec` explanations must appear on
+the same comment line.
+
+A repository owns its own secret-scan false positives through a repository-root
+`.gitleaksignore`. Its trust boundary is that repository's own review of the
+file: every entry suppresses exactly one reviewed finding, and the shared
+policy and rules stay unchanged. The file must be a regular file (not a
+symlink) of at most 1 MiB and 10,000 entries. Apart from blank lines and lines
+starting with `#`, every line must be an exact gitleaks v8 fingerprint:
+`<40-hex commit>:<path>:<rule-id>:<line>` for a history finding, or
+`<path>:<rule-id>:<line>` for a current-tree finding. Paths must be clean,
+relative, slash-separated and free of glob characters; wildcards, path-only or
+rule-only lines, duplicates, surrounding whitespace and any other content fail
+the gate before scanning, with a diagnostic that names only the line number.
+Commit-bound entries reach only the history scan and path-bound entries only
+the current-tree scan, so a path-bound entry never suppresses the same path,
+rule and line in every commit. The validated entries are written to task-owned
+ignore files; the scanner never reads the repository's file directly. The same
+entries apply to changed-range scans. A directory named `.gitleaksignore` is
+not an ignore file and suppresses nothing. glippy's `nil-flow` rule runs as a
 blocking part of the [lint floor](verification.md#lint-floor).
 Owned Gosec execution clears `GOSEC_AI_PROVIDER`, `GOSEC_AI_API_KEY` and
 `GOSEC_AI_BASE_URL` in its child environment so inherited optional AI settings
