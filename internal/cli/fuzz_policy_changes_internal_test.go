@@ -142,7 +142,7 @@ func TestExecuteChangedLocalFuzzPolicyUsesMaterialInputs(t *testing.T) {
 					if command.Name == "gofmt" {
 						localChecks++
 					}
-					if command.Name == "go" && strings.Contains(strings.Join(command.Args, " "), "gitleaks/v8@") {
+					if filepath.Base(command.Name) == "gitleaks" {
 						secretScans++
 					}
 					if command.Name == "go" && slices.Contains(command.Args, "list") {

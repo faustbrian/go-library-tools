@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -174,20 +175,36 @@ func TestLoadRepositoryGitleaksIgnoreRequiresRegularFile(t *testing.T) {
 // path-bound entry clears that exact path, rule and line in history and the
 // current tree, a commit-bound entry clears only that commit's history
 // finding, and printed fingerprints round-trip into a passing ignore file.
-// A hostile global Git configuration that rewrites log output proves that the
-// history scan pins its own patch format and keeps commit attribution.
+// A hostile caller Git environment (log formats, showRoot, inter-hunk
+// context, bigFileThreshold, a personal attributes file marking *.txt -diff,
+// GIT_DIFF_OPTS and a template whose info/attributes marks everything -diff)
+// proves the scanner runs isolated and keeps every finding and attribution.
 func TestRepositoryGitleaksIgnorePinnedScanner(t *testing.T) {
 	if os.Getenv("GOLIB_GITLEAKS_INTEGRATION") != "1" {
 		t.Skip("opt-in pinned scanner integration")
 	}
-	hostile := filepath.Join(t.TempDir(), "hostile.gitconfig")
-	if err := os.WriteFile(hostile, []byte("[log]\n\tshowSignature = true\n\tdecorate = full\n\tdate = relative\n\tabbrevCommit = true\n\tshowRoot = false\n"+
-		"[format]\n\tpretty = oneline\n[color]\n\tui = always\n[diff]\n\tnoprefix = true\n\tmnemonicPrefix = true\n\trelative = true\n\tinterHunkContext = 3\n"), 0o600); err != nil {
-		t.Fatal(err)
+	hostileRoot := t.TempDir()
+	hostile := filepath.Join(hostileRoot, "hostile.gitconfig")
+	attributes := filepath.Join(hostileRoot, "attributes")
+	templateDirectory := filepath.Join(hostileRoot, "template")
+	for name, content := range map[string]string{
+		hostile: "[log]\n\tshowSignature = true\n\tdecorate = full\n\tdate = relative\n\tabbrevCommit = true\n\tshowRoot = false\n" +
+			"[format]\n\tpretty = oneline\n[color]\n\tui = always\n[diff]\n\tnoprefix = true\n\tmnemonicPrefix = true\n\trelative = true\n\tinterHunkContext = 3\n" +
+			"[core]\n\tbigFileThreshold = 1k\n\tattributesFile = " + attributes + "\n",
+		attributes: "*.txt -diff\n",
+		filepath.Join(templateDirectory, "info", "attributes"): "* -diff\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Setenv("GIT_CONFIG_GLOBAL", hostile)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	t.Setenv("GIT_DIFF_OPTS", "--unified=3")
+	t.Setenv("GIT_TEMPLATE_DIR", templateDirectory)
 	credential := func(seed string) string {
 		return "api_key=" + strings.Join([]string{seed, "1b2C3d4E5f6G7h8", "I9j0K1l2M3n4O5p6", "Q7r8S9t0U1v2W3x4"}, "") + "\n"
 	}
@@ -366,8 +383,21 @@ func TestRepositoryGitleaksIgnorePinnedScanner(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("separated credentials printed %q, want %q", got, want)
 	}
+	// A secret in a file above core.bigFileThreshold, added and then removed,
+	// is still reported from history.
+	writeIgnore(current["a.txt"], current["b.txt"], added, want[0], want[1], want[2], want[3])
+	bigCommit := commitFile("big.txt", credential("G")+strings.Repeat("padding line\n", 200))
+	if err := os.Remove(filepath.Join(root, "big.txt")); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "--all", "--", "big.txt")
+	git("-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-qm", "fixture")
+	big := bigCommit + ":big.txt:generic-api-key:1"
+	if got := printFingerprints(); !slices.Equal(got, []string{big}) {
+		t.Fatalf("large-file history finding printed %q, want %q", got, big)
+	}
 	// A commit-bound entry does not suppress the same location in another commit.
-	writeIgnore(current["a.txt"], current["b.txt"], added, want[0], want[1], "d.txt:generic-api-key:3")
+	writeIgnore(current["a.txt"], current["b.txt"], added, want[0], want[1], "d.txt:generic-api-key:3", big)
 	commitFile("d.txt", credential("F")+"plain\n"+credential("E"))
 	if err := runner.Secrets(t.Context()); !singleFinding(err, "secrets-history") {
 		t.Fatalf("a commit-bound entry suppressed the same location in another commit: %v", err)
@@ -395,10 +425,13 @@ func TestSecretFingerprintsPrintsOnlyValidatedIdentities(t *testing.T) {
 				if command.Name == "git" {
 					return runFixtureGit(ctx, command)
 				}
-				if !slices.Contains(command.Args, gitleaksTool) {
+				if isGitleaksBuild(command) {
+					return nil
+				}
+				if filepath.Base(command.Name) != gitleaksCompilerTool.name {
 					return errors.New("unexpected command")
 				}
-				history := slices.Contains(command.Args, "git")
+				history := command.Args[0] == "git"
 				emit := func(fingerprints ...string) {
 					for _, fingerprint := range fingerprints {
 						_, _ = io.WriteString(command.Stdout, strconv.Quote(fingerprint)+"\n")
@@ -464,54 +497,87 @@ func TestSecretFingerprintsPrintsOnlyValidatedIdentities(t *testing.T) {
 	}
 }
 
-// The gate's history scan pins the patch format gitleaks parses through its
-// log options, in full and changed-range runs, without overriding the scanner
-// process's Git configuration.
-func TestGitleaksHistoryScanPinsPatchFormat(t *testing.T) {
-	for _, changed := range []bool{false, true} {
-		root, _, write, commit := changedSecretFixture(t)
-		write("README.md", "base\n")
-		base := commit()
-		write("README.md", "head\n")
-		commit()
-		var history []Command
-		runner := Runner{Root: root, Executor: workspaceExecutor{directory: t.TempDir(), emptySourceInventory: true, run: func(ctx context.Context, command Command) error {
-			if command.Name == "git" {
-				return runFixtureGit(ctx, command)
+// The scanner is built once with the caller's environment and then runs, in
+// both modes and from the gate and the printer, isolated from caller Git
+// configuration, attributes and templates; the snapshot uses the same empty
+// template, and the history scan keeps its pinned log options.
+func TestGitleaksScannerIsolatedFromCallerGitConfiguration(t *testing.T) {
+	for _, mode := range []string{"full", "changed", "printer"} {
+		t.Run(mode, func(t *testing.T) {
+			root, _, write, commit := changedSecretFixture(t)
+			write("README.md", "base\n")
+			base := commit()
+			write("README.md", "head\n")
+			commit()
+			var builds, scans []Command
+			var template string
+			runner := Runner{Root: root, Executor: workspaceExecutor{directory: t.TempDir(), emptySourceInventory: true, run: func(ctx context.Context, command Command) error {
+				if command.Name == "git" {
+					if len(command.Args) > 2 && command.Args[0] == "init" {
+						template, _ = strings.CutPrefix(command.Args[2], "--template=")
+					}
+					return runFixtureGit(ctx, command)
+				}
+				if isGitleaksBuild(command) {
+					builds = append(builds, command)
+					return nil
+				}
+				if filepath.Base(command.Name) != gitleaksCompilerTool.name {
+					return errors.New("unexpected command")
+				}
+				if entries, err := os.ReadDir(command.Env["GIT_TEMPLATE_DIR"]); err != nil || len(entries) != 0 {
+					t.Errorf("scanner template directory is missing or not empty: %v", err)
+				}
+				scans = append(scans, command)
+				return nil
+			}}}
+			var err error
+			switch mode {
+			case "changed":
+				err = runner.SecretsChanges(t.Context(), base)
+			case "printer":
+				err = runner.SecretFingerprints(t.Context())
+			default:
+				err = runner.Secrets(t.Context())
 			}
-			if slices.Contains(command.Args, "git") {
-				history = append(history, command)
+			if err != nil || len(builds) != 1 || len(scans) != 2 || scans[0].Args[0] != "git" || scans[1].Args[0] != "dir" {
+				t.Fatalf("builds = %d, scans = %d, error = %v", len(builds), len(scans), err)
 			}
-			return nil
-		}}}
-		var err error
-		if changed {
-			err = runner.SecretsChanges(t.Context(), base)
-		} else {
-			err = runner.Secrets(t.Context())
-		}
-		if err != nil || len(history) != 1 {
-			t.Fatalf("changed=%t history scans = %d, error = %v", changed, len(history), err)
-		}
-		var options []string
-		for _, argument := range history[0].Args {
-			if value, ok := strings.CutPrefix(argument, "--log-opts="); ok {
-				options = strings.Fields(value)
+			for name := range builds[0].Env {
+				if strings.HasPrefix(name, "GIT_") {
+					t.Fatalf("scanner build overrides the caller's Git environment: %q", name)
+				}
 			}
-		}
-		for _, want := range strings.Fields(gitleaksLogFormatOptions) {
-			if !slices.Contains(options, want) {
-				t.Fatalf("changed=%t log options %q lack %q", changed, options, want)
+			if template == "" {
+				t.Fatal("history snapshot was not created from an explicit template")
 			}
-		}
-		for name, value := range history[0].Env {
-			if strings.HasPrefix(name, "GIT_") && (name != "GIT_DIFF_OPTS" || value != "") {
-				t.Fatalf("changed=%t history scan overrides the scanner's Git environment: %q", changed, name)
+			want := map[string]string{
+				"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_ATTR_NOSYSTEM": "1",
+				"GIT_DIFF_OPTS": "", "GIT_TEMPLATE_DIR": template,
 			}
-		}
-		if value, set := history[0].Env["GIT_DIFF_OPTS"]; !set || value != "" {
-			t.Fatalf("changed=%t history scan does not clear GIT_DIFF_OPTS", changed)
-		}
+			for _, scan := range scans {
+				got := make(map[string]string)
+				for name, value := range scan.Env {
+					if strings.HasPrefix(name, "GIT_") {
+						got[name] = value
+					}
+				}
+				if !maps.Equal(got, want) {
+					t.Fatalf("%s scan Git environment = %v, want %v", scan.Args[0], got, want)
+				}
+			}
+			var options []string
+			for _, argument := range scans[0].Args {
+				if value, ok := strings.CutPrefix(argument, "--log-opts="); ok {
+					options = strings.Fields(value)
+				}
+			}
+			for _, option := range strings.Fields(gitleaksLogFormatOptions) {
+				if !slices.Contains(options, option) {
+					t.Fatalf("log options %q lack %q", options, option)
+				}
+			}
+		})
 	}
 }
 
@@ -520,4 +586,15 @@ func runFixtureGit(ctx context.Context, command Command) error {
 	process.Dir, process.Stdout, process.Stderr = command.Dir, command.Stdout, command.Stderr
 	process.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 	return process.Run()
+}
+
+// commandLine names a command by its executable's base name and arguments, so
+// tests recognise the built gitleaks scanner as well as go and git commands.
+func commandLine(command Command) string {
+	return filepath.Base(command.Name) + " " + strings.Join(command.Args, " ")
+}
+
+// isGitleaksBuild reports the one-off build of the pinned scanner binary.
+func isGitleaksBuild(command Command) bool {
+	return command.Name == "go" && len(command.Args) > 0 && command.Args[0] == "build" && slices.Contains(command.Args, gitleaksCompilerTool.command)
 }

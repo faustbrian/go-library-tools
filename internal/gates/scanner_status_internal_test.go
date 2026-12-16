@@ -43,6 +43,9 @@ func TestSecretScannerFailureClassificationWithoutOutput(t *testing.T) {
 			failure := errors.New("process failure")
 			var announced strings.Builder
 			runner := Runner{Executor: workspaceExecutor{directory: t.TempDir(), run: func(_ context.Context, command Command) error {
+				if isGitleaksBuild(command) {
+					return nil
+				}
 				if test.tool == "" && !slices.Contains(command.Args, "--exit-code=42") {
 					t.Fatal("Gitleaks findings still share the scanner failure status")
 				}

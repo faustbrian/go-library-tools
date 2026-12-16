@@ -44,6 +44,9 @@ func TestSecretScannerMetadataHosted(t *testing.T) {
 			workspace := t.TempDir()
 			failure := errors.New("process failure")
 			runner := Runner{Executor: workspaceExecutor{directory: workspace, run: func(_ context.Context, command Command) error {
+				if isGitleaksBuild(command) {
+					return nil
+				}
 				for _, chunk := range test.chunks {
 					_, _ = io.WriteString(command.Stdout, chunk)
 				}

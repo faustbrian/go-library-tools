@@ -138,7 +138,7 @@ func TestSecurityOrchestrationSourceCleanupFailureStillCleansConfig(t *testing.T
 	var removed string
 	runner := Runner{Root: root, secretConfigFiles: files,
 		Executor: workspaceExecutor{directory: workspace, run: func(_ context.Context, command Command) error {
-			commands = append(commands, strings.Join(command.Args, " "))
+			commands = append(commands, commandLine(command))
 			return nil
 		}},
 		gitleaksSourceCleanup: func(path string) error {
@@ -466,7 +466,7 @@ func TestRunSecurityPreservesGitleaksScannerAndCleanupFailures(t *testing.T) {
 			runner := Runner{
 				Root: t.TempDir(),
 				Executor: workspaceExecutor{directory: t.TempDir(), run: func(_ context.Context, command Command) error {
-					joined := strings.Join(command.Args, " ")
+					joined := commandLine(command)
 					commands = append(commands, joined)
 					if strings.Contains(joined, "gitleaks") && strings.Contains(joined, " "+stage+" ") {
 						return scannerFailure
@@ -647,7 +647,7 @@ func TestRepositorySecretScansRunOnceBeforeModuleCommands(t *testing.T) {
 						_, _ = io.WriteString(command.Stdout, "revision.txt\x00")
 					}
 				}
-				joined := strings.Join(command.Args, " ")
+				joined := commandLine(command)
 				if strings.Contains(joined, "gitleaks") {
 					if strings.Contains(joined, " git ") {
 						history++
@@ -771,7 +771,7 @@ func TestRunSecurityScansUploadPackHiddenHistory(t *testing.T) {
 	reportPath := filepath.Join(t.TempDir(), "hidden-history-report.json")
 	var commands []string
 	executor := workspaceExecutor{directory: t.TempDir(), run: func(ctx context.Context, command Command) error {
-		joined := strings.Join(command.Args, " ")
+		joined := commandLine(command)
 		commands = append(commands, joined)
 		if command.Name == "git" || strings.Contains(joined, "gitleaks") {
 			if strings.Contains(joined, "gitleaks") && strings.Contains(joined, " git ") {
@@ -824,7 +824,7 @@ func TestRunSecurityStopsAfterGitleaksCleanupFailure(t *testing.T) {
 	runner := Runner{
 		Root: t.TempDir(),
 		Executor: workspaceExecutor{directory: t.TempDir(), run: func(_ context.Context, command Command) error {
-			commands = append(commands, strings.Join(command.Args, " "))
+			commands = append(commands, commandLine(command))
 			return nil
 		}},
 		secretConfigFiles: files,
@@ -1038,7 +1038,7 @@ func TestRunSecurityPreservesCentralPathExceptionsInIsolatedSources(t *testing.T
 		}, "\n"),
 	})
 	executor := workspaceExecutor{directory: t.TempDir(), run: func(ctx context.Context, command Command) error {
-		joined := strings.Join(command.Args, " ")
+		joined := commandLine(command)
 		if command.Name == "git" || strings.Contains(joined, "gitleaks") {
 			// #nosec G204 -- the executable and arguments are fixed by the production gate under test.
 			process := exec.CommandContext(ctx, command.Name, command.Args...)
@@ -1630,7 +1630,7 @@ func TestCheckAndLocalIgnoreRepositoryGitleaksIgnoreForNonSecuritySelections(t *
 					Directory: ".", ModulePath: "example", RequiredServices: []string{"postgresql"},
 				}}},
 				Executor: workspaceExecutor{directory: t.TempDir(), run: func(_ context.Context, command Command) error {
-					commands = append(commands, strings.Join(command.Args, " "))
+					commands = append(commands, commandLine(command))
 					return nil
 				}},
 				startServices: func(context.Context, []string) (serviceLease, error) {
@@ -1664,7 +1664,7 @@ func TestRunSecurityIsolatesGitleaksIgnoreCreatedDuringScans(t *testing.T) {
 			runner := Runner{
 				Root: root,
 				Executor: workspaceExecutor{directory: t.TempDir(), run: func(_ context.Context, command Command) error {
-					joined := strings.Join(command.Args, " ")
+					joined := commandLine(command)
 					commands = append(commands, joined)
 					if strings.Contains(joined, "gitleaks") && strings.Contains(joined, " "+stage+" ") {
 						if err := os.WriteFile(filepath.Join(root, ".gitleaksignore"), []byte("late suppression\n"), 0o600); err != nil {
@@ -1738,9 +1738,9 @@ func TestRunSecurityRejectsTransientGitleaksIgnore(t *testing.T) {
 			reportPath := filepath.Join(t.TempDir(), "production-report.json")
 			var commands []string
 			executor := workspaceExecutor{directory: t.TempDir(), run: func(ctx context.Context, command Command) error {
-				joined := strings.Join(command.Args, " ")
+				joined := commandLine(command)
 				commands = append(commands, joined)
-				if command.Name == "git" {
+				if command.Name == "git" || isGitleaksBuild(command) {
 					// #nosec G204 -- the executable and arguments are fixed by the production gate under test.
 					process := exec.CommandContext(ctx, command.Name, command.Args...)
 					process.Dir = command.Dir

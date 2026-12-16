@@ -98,6 +98,8 @@ type gitleaksSources struct {
 	history    string
 	current    string
 	ignoreRoot string
+	// template is an empty Git template directory for the snapshot and scanner.
+	template string
 }
 
 func (runner Runner) createGitleaksSources(ctx context.Context) (gitleaksSources, func() error, error) {
@@ -146,10 +148,14 @@ func (runner Runner) createGitleaksSourcesWithFiles(ctx context.Context, files g
 	sources := gitleaksSources{
 		root: root, history: filepath.Join(root, "history"),
 		current: filepath.Join(root, "current"), ignoreRoot: filepath.Join(root, "ignore"),
+		template: filepath.Join(root, "template"),
 	}
 	historyBundle := filepath.Join(root, "history.bundle")
 	if err := files.mkdir(sources.ignoreRoot, 0o700); err != nil {
 		return gitleaksSources{}, nil, errors.Join(sourceCommandError{class: "create gitleaks ignore root", cause: err}, cleanup())
+	}
+	if err := files.mkdir(sources.template, 0o700); err != nil {
+		return gitleaksSources{}, nil, errors.Join(sourceCommandError{class: "create gitleaks template directory", cause: err}, cleanup())
 	}
 	// #nosec G304 -- this exact bundle path is beneath the freshly created task-owned source root
 	bundle, err := files.openFile(historyBundle, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
@@ -170,7 +176,7 @@ func (runner Runner) createGitleaksSourcesWithFiles(ctx context.Context, files g
 		return gitleaksSources{}, nil, errors.Join(sourceCommandError{class: "bounded history bundle creation failed", cause: err}, ctx.Err(), cleanup())
 	}
 	commands := []Command{
-		{Name: "git", Args: []string{"init", "--quiet", "--", sources.history}, Dir: workspace.TemporaryDirectory()},
+		{Name: "git", Args: []string{"init", "--quiet", "--template=" + sources.template, "--", sources.history}, Dir: workspace.TemporaryDirectory()},
 		{Name: "git", Args: []string{
 			"-C", sources.history, "fetch", "--quiet", "--force", "--no-recurse-submodules",
 			historyBundle, fetchRef,

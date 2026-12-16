@@ -114,7 +114,10 @@ func (executor *secretsOnlyExecutor) Run(ctx context.Context, command gates.Comm
 		}
 		return nil
 	}
-	if command.Name != "go" || !strings.Contains(strings.Join(command.Args, " "), "github.com/zricethezav/gitleaks/v8@") {
+	if command.Name == "go" && slices.Contains(command.Args, "build") && slices.Contains(command.Args, "github.com/zricethezav/gitleaks/v8") {
+		return nil
+	}
+	if filepath.Base(command.Name) != "gitleaks" {
 		return errors.New("unexpected runtime command")
 	}
 	stage := "dir"

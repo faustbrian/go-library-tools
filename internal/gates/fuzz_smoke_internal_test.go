@@ -655,7 +655,7 @@ func TestFuzzSmokePreparationFailureCancellationAndServiceCleanup(t *testing.T) 
 					}
 					return os.WriteFile(binary, []byte("fixture"), 0o700)
 				}
-				if strings.HasPrefix(command.Name, scratch+string(filepath.Separator)) {
+				if strings.HasPrefix(command.Name, scratch+string(filepath.Separator)) && filepath.Base(command.Name) != gitleaksCompilerTool.name {
 					deadline, _ := commandContext.Deadline()
 					if !deadline.Equal(parentDeadline) || command.Env["POSTGRES_URL"] != "postgres://fixture" {
 						t.Fatal("prepared execution lost service scope or extended caller deadline")

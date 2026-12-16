@@ -42,13 +42,14 @@ All notable changes to this project are documented in this file.
   scanning only the base-to-head commits and changed paths; for
   security-enabled modules, full-history secret scans run in scheduled,
   manual and release dry-run checks. See [Security](docs/security.md).
-- Pin the patch format of the gitleaks history scan with explicit log
-  options and clear `GIT_DIFF_OPTS`, so personal or system Git settings
-  such as `log.date`, `log.showRoot`, `format.pretty`, `color.ui` or
-  `diff.interHunkContext` cannot drop commit attribution, skip the root
-  commit, shift line numbers or hide findings. A personal
-  `core.attributesFile` that marks paths `binary` or `-diff` remains a
-  residual local gap.
+- Build the pinned gitleaks scanner once with the caller's environment and
+  run it isolated from personal and system Git configuration, system
+  attributes, `GIT_DIFF_OPTS` and init templates, with the history snapshot
+  created from an empty template. Local history scans therefore ignore
+  personal and system Git configuration and attributes that could drop
+  findings, the root commit or commit attribution, while the scanner's
+  module download keeps the caller's proxy and certificate configuration.
+  Explicit log options for the patch format remain as defence in depth.
 
 ### Fixed
 

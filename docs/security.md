@@ -106,8 +106,9 @@ entries with gitleaks' own matching:
   should treat it as covering that location, not one value.
 - `<40-hex commit>:<path>:<rule-id>:<line>` is bound to one commit and
   suppresses only that commit's history finding. Because gitleaks compares
-  fingerprints as text, it also matches a current-tree file literally named
-  `<commit>:<path>`.
+  fingerprints as text and checks `<file>:<rule-id>:<line>` first, it also
+  matches a file literally named `<commit>:<path>` at that rule and line in
+  every commit of history and in the current tree.
 
 The validated entries are written to a task-owned ignore file; the scanner
 never reads the repository's file directly. The same entries apply to
@@ -129,17 +130,19 @@ finding), is skipped and only counted in a closing `#` comment. It refuses to ru
 `JENKINS_URL`, `TF_BUILD`, `TEAMCITY_VERSION` or `CODEBUILD_BUILD_ID` is
 non-empty, so fingerprints do not enter shared logs.
 
-The history scan, in this mode and in the gate, pins the patch format it
-parses with explicit log options (root commit patch, pretty format, date
-format, no decoration, signatures, abbreviation, color, path prefixes,
-relative paths, external diff or text conversion, no inter-hunk context and
-short submodule entries) and clears `GIT_DIFF_OPTS` in the scanner's
-environment. Those personal or system Git settings therefore cannot drop
-commit attribution, skip the root commit, shift line numbers or hide findings,
-while the scanner's own module download keeps the caller's Git configuration.
-One residual remains: a personal `core.attributesFile` that marks paths
-`binary` or `-diff` still hides their history patches, because pinning
-attributes would break archive handling. Hosted CI has no such file. glippy's `nil-flow` rule runs as a
+The pinned gitleaks scanner is built once per scan with the caller's
+environment, so its module download keeps the caller's proxy, certificate and
+URL rewrite configuration. The built scanner then runs, in both scan modes, in
+the gate and in this mode, isolated from the caller's Git setup: personal and
+system configuration (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`),
+system attributes (`GIT_ATTR_NOSYSTEM=1`), `GIT_DIFF_OPTS` and init templates
+(`GIT_TEMPLATE_DIR` set to an empty task-owned directory). The history snapshot
+is created from that same empty template, so it carries no copied config or
+attributes. Local history scans therefore ignore personal and system Git
+configuration and attributes, such as log formats, `log.showRoot`,
+`core.bigFileThreshold` or an attributes file marking paths `-diff`. The
+history scan also keeps explicit log options for its patch format as defence
+in depth. glippy's `nil-flow` rule runs as a
 blocking part of the [lint floor](verification.md#lint-floor).
 Owned Gosec execution clears `GOSEC_AI_PROVIDER`, `GOSEC_AI_API_KEY` and
 `GOSEC_AI_BASE_URL` in its child environment so inherited optional AI settings
