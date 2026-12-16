@@ -383,7 +383,7 @@ func TestExecuteChecksSpecificationDecisions(t *testing.T) {
 	}
 }
 
-func TestExecutePlansAndAppliesToolingUpgrade(t *testing.T) {
+func TestExecutePlansToolingUpgrade(t *testing.T) {
 	root := fixture(t)
 	oldSHA := strings.Repeat("1", 40)
 	newSHA := strings.Repeat("2", 40)
@@ -401,18 +401,8 @@ func TestExecutePlansAndAppliesToolingUpgrade(t *testing.T) {
 	if code != 0 || stderr.Len() != 0 || !json.Valid(stdout.Bytes()) {
 		t.Fatalf("JSON plan = %d, %q, %q", code, stdout.String(), stderr.String())
 	}
-	stdout.Reset()
-	code = cli.Execute(append(append([]string{"upgrade", "apply"}, arguments...), "--json"), root, &stdout, &stderr)
-	if code != 0 || stderr.Len() != 0 {
-		t.Fatalf("apply = %d, %q, %q", code, stdout.String(), stderr.String())
-	}
-	var result struct {
-		Changed bool `json:"changed"`
-	}
-	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil || !result.Changed {
-		t.Fatalf("upgrade JSON = %#v, %v", result, err)
-	}
-	assertFileContains(t, filepath.Join(root, ".golib.yaml"), "tool_checksums_sha256: "+digest)
+	// Apply also writes lint baselines; upgrade_internal_test.go covers it
+	// with an inert executor.
 }
 
 func TestExecuteRejectsMalformedUpgradeArguments(t *testing.T) {

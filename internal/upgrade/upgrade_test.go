@@ -168,3 +168,36 @@ func assertContains(t *testing.T, value, fragment string) {
 		t.Fatalf("%q does not contain %q", value, fragment)
 	}
 }
+
+func TestEnableLintSwitchesOnEveryModuleAndKeepsTheLayout(t *testing.T) {
+	root := t.TempDir()
+	manifest := "{\n  \"modules\": [\n    {\"directory\": \".\", \"gates\":{\"lint\":false,\"tests\":true}},\n    {\n      \"directory\": \"nested\",\n      \"gates\": {\"lint\": false, \"lint_extra\": false}\n    },\n    {\"directory\": \"done\", \"gates\": {\"lint\": true}}\n  ]\n}\n"
+	if err := os.WriteFile(filepath.Join(root, "modules.json"), []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	changed, err := upgrade.EnableLint(root, "modules.json")
+	if err != nil || !changed {
+		t.Fatalf("EnableLint() = %v, %v", changed, err)
+	}
+	want := strings.NewReplacer(`"lint":false`, `"lint":true`, `"lint": false`, `"lint": true`).Replace(manifest)
+	if got := read(t, filepath.Join(root, "modules.json")); got != want {
+		t.Fatalf("manifest = %s\nwant %s", got, want)
+	}
+	if changed, err := upgrade.EnableLint(root, "modules.json"); err != nil || changed {
+		t.Fatalf("second EnableLint() = %v, %v", changed, err)
+	}
+}
+
+func TestEnableLintRefusesAModuleWithoutALintGate(t *testing.T) {
+	root := t.TempDir()
+	manifest := "{\"modules\": [{\"directory\": \"fixture\", \"gates\": {\"tests\": false}}]}\n"
+	if err := os.WriteFile(filepath.Join(root, "modules.json"), []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := upgrade.EnableLint(root, "modules.json"); err == nil || !strings.Contains(err.Error(), `module "fixture" does not state a lint gate`) {
+		t.Fatalf("EnableLint() error = %v", err)
+	}
+	if got := read(t, filepath.Join(root, "modules.json")); got != manifest {
+		t.Fatalf("refused manifest changed: %s", got)
+	}
+}

@@ -100,7 +100,8 @@ jobs:
     name: ${{ inputs.dry_run && 'Plan' || 'Propose' }} / ${{ matrix.name }}
     needs: plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Building glippy and writing every module's lint baseline takes time.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       max-parallel: 5
@@ -160,17 +161,21 @@ jobs:
             --workflow-sha "${WORKFLOW_SHA}" \
             --checksums-sha256 "${CHECKSUMS_SHA256}"
           "${RUNNER_TEMP}/golib" config validate
-          changed="$(git diff --name-only)"
+          # Apply also switches on every module's lint gate and writes each
+          # module's lint floor baseline.
+          manifest="$("${RUNNER_TEMP}/golib" config show --json | jq -r '.manifest.modules')"
+          changed="$(git diff --name-only; git ls-files --others --exclude-standard)"
           if [[ -z "${changed}" ]]; then
             echo 'changed=false' >>"${GITHUB_OUTPUT}"
           else
             while IFS= read -r path; do
               case "${path}" in
-                .github/workflows/ci.yml|.golib.yaml) ;;
+                .github/workflows/ci.yml|.golib.yaml|.glippy-baseline.json|*/.glippy-baseline.json) ;;
+                "${manifest}") ;;
                 *) echo "unexpected changed path: ${path}" >&2; exit 1 ;;
               esac
             done <<<"${changed}"
-            [[ -z "$(git ls-files --others --exclude-standard)" ]]
+            printf '%s\n' "${changed}" >"${RUNNER_TEMP}/changed-paths"
             echo 'changed=true' >>"${GITHUB_OUTPUT}"
           fi
       - name: Open pull request
@@ -193,7 +198,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "${branch}"
-          git add .golib.yaml .github/workflows/ci.yml
+          xargs -d '\n' git add -- <"${RUNNER_TEMP}/changed-paths"
           git commit -m "chore: update golib to ${VERSION}"
           git push origin HEAD
           gh pr create \
@@ -201,4 +206,4 @@ jobs:
             --base "${BASE_BRANCH}" \
             --head "${branch}" \
             --title "chore: update golib to ${VERSION}" \
-            --body "Update the pinned golib CLI release, checksum set, and immutable reusable workflow together."
+            --body "Update the pinned golib CLI release, checksum set, and immutable reusable workflow together, switch on every module's lint gate and commit each module's lint floor baseline."

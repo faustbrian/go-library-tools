@@ -409,8 +409,9 @@ updates in bounded cohorts from the validated
 each cohort to ten active repositories and five concurrent jobs, and opens one
 pull request per changed consumer. Apply mode requires the separately managed
 fine-grained `GOLIB_ROLLOUT_TOKEN`; the repository-scoped workflow token cannot
-write to sibling repositories. The workflow changes only `.golib.yaml` and the
-thin CI caller and never force-pushes an existing rollout branch.
+write to sibling repositories. The workflow changes only `.golib.yaml`, the
+thin CI caller, the module manifest's `lint` gates and each module's lint
+baseline, and never force-pushes an existing rollout branch.
 
 ## Consumer dependency updates
 
