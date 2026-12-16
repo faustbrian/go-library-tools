@@ -148,17 +148,18 @@ Owned Gosec execution clears `GOSEC_AI_PROVIDER`, `GOSEC_AI_API_KEY` and
 `GOSEC_AI_BASE_URL` in its child environment so inherited optional AI settings
 cannot activate a client or source autofix. Other child environment inputs,
 other scanners and the caller's environment remain unchanged.
-The reviewed scanner policy data lives in `internal/gates/policy/secrets.toml`
-and is embedded in the verifier. Updating a public-metadata tuple no longer
-requires editing runner code; it retains the same detector/path/content review
-and finding-retention fixtures. The asset itself is scanned, including an
-adjacent-credential regression, rather than relying on the inherited exclusion
-for filenames containing `gitleaks.toml`. Empty noncapturing groups fragment
-public literal matcher payloads without expanding their accepted content.
-Historical `runner.go` source allowances remain because moving current data
-does not erase old Git source. Installed verifiers still carry compiled policy:
-data updates require a qualified Tools binary release, not a consumer override
-or automatic fleet migration.
+The reviewed scanner policy lives in `internal/gates/policy/secrets.toml`
+and is embedded in the verifier. It holds only fleet-wide rules: the
+`generic-api-key` scope below, the exclusion of the immutable CI tooling
+checkout (`.golib-tooling/`), which is verified separately, and the
+historical apidiff tool-version identities that every repository shares. It
+holds no exception for one repository's own paths or values; each repository
+carries those in its own `.gitleaksignore` as described above, so clearing a
+false positive needs no Tools change or release. The asset itself is scanned,
+including an adjacent-credential regression, rather than relying on the
+inherited exclusion for filenames containing `gitleaks.toml`. Installed
+verifiers still carry compiled policy: rule updates require a qualified Tools
+binary release, not a consumer override or automatic fleet migration.
 The `generic-api-key` detector does not run on Markdown files (`*.md` at any
 depth) or test fixtures (`*_test.go` files and anything under a `testdata/`
 directory). It fires on any high-entropy value near words such as API, AUTH,
@@ -170,32 +171,25 @@ scans these files in history and the current tree, and `generic-api-key`
 still scans production source, configuration and every other path. Names that
 only resemble the scope, such as `CHANGELOG.md.bak`, `docs.mdx` or
 `mytestdata/`, remain in scope. Owner: library maintainer; review when the
-pinned scanner's path or rule-allowlist semantics change.
-Identity source exceptions require `generic-api-key`, the exact owning path
-and enumerated public content: operation/event identifiers or complete prose
-lines. The six historical `http/catalog.json` API digests are exact
-match-target exceptions, not whole-line exceptions: unrelated credentials on
-the same catalog line remain scanned. Identity's historical
-[`scripts/generate-http-catalog.rb`](https://github.com/faustbrian/go-identity/blob/dfb0e2cb2efc284865d8269506a602d465f36e16/scripts/generate-http-catalog.rb#L36)
-assigns these metadata fields from `Digest::SHA256.file(api).hexdigest`;
-the unavailable historical API preimages were not regenerated. The source
-regression covers both history and current-tree scans, changed values,
-same-line credentials and identical content at different paths. Owner:
-library maintainer; review when these source facts or pinned scanner framing
-changes. Apart from the Markdown and test-fixture scope above, no detector,
-path or commit is excluded wholesale.
-The historical public-tool-identity exception for root `Makefile` and exact
-`.golib/package.mk` is restricted to `generic-api-key` findings on complete
-`APIDIFF_VERSION` assignments using `:=` or `?=` with the public version form
+pinned scanner's path or rule-allowlist semantics change. Apart from this
+scope, the tooling checkout and the tool identities below, no detector, path
+or commit is excluded centrally.
+The historical public-tool-identity exception for root `Makefile`, exact
+`.golib/package.mk` and `verification/package.mk` is restricted to
+`generic-api-key` findings on complete `APIDIFF_VERSION` assignments using
+`:=` or `?=` with the public version form
 `v0.0.0-<14 digits>-<12 lowercase hex>` on complete lines.
 Only spaces/tabs around the operator and after the version, plus the scanner's
 optional single leading newline, are admitted. The line target binds the
 assignment identity, not merely the version-shaped value: other keys, paths,
-rules, operators or surrounding content remain scanned. No file or commit is
-allowlisted wholesale, and the existing `.golib/versions.env` exception is
-unchanged. Owner: library maintainer; review when historical tool identity or
-pinned scanner line-framing semantics changes. Full-history and current-tree
-scanning, private finding metadata and suppression accounting are unchanged.
+rules, operators or surrounding content remain scanned. The same detector
+admits the legacy `.golib/versions.env` `APIDIFF_VERSION` pseudo-version, one
+exact Password `tools/versions.env` assignment, and version-shaped values in
+the authorization and OpenAPI rehearsal `verification/package.mk` files and
+`internal/gates/api.go`. No file or commit is allowlisted wholesale. These
+stay central because every golib repository's history carries the same public
+tool identity. Owner: library maintainer; review when historical tool identity
+or pinned scanner line-framing semantics changes.
 Gosec receives explicit directories from `go list -json=Dir ./...` with
 `GOWORK=off`, not the scanner's recursive filesystem pattern or a production
 package manifest. This includes newly added and test-support packages selected
@@ -206,25 +200,6 @@ streams and the same cancellation owner as scanners. Empty, failed, malformed,
 duplicate or out-of-module selections fail closed. At most 4096 directories,
 4096 bytes per argument and 128 KiB of package arguments are admitted. No
 scanner rules or source suppression requirements change.
-The imported GitHub REST API specification exception is limited to 27 exact
-public source-line/detector tuples at
-`specification/independent/github-rest-api/api.github.com.2022-11-28.json`.
-The authoritative source is `github/rest-api-description` commit
-`417c4fb368fc6a7162ce5f3eeeddce1a9a217747`, Git blob
-`ab010b7fadb028153e1e36583c6c50f5608ccc46`, independently matched to the
-supplier import and classified as documented example values. Seven detector
-identities account for 75 primary findings in the complete public document.
-Two already verified app-token lines also need exact generic-key tuples,
-which become visible only after their primary detector classifies them public.
-Admission requires the exact detector, path and complete source line, with
-only the scanner's optional leading newline; it is not a whole-file or
-commit exemption. Altered fields, values, framing, other paths and adjacent
-credentials remain scanned. Identical known public bytes remain public
-across commits; semantic JSON-pointer parsing is not a runtime condition.
-Owner: library maintainer; review on changed source provenance, scanner
-matching semantics or exception scope. Other supplier-history findings and
-vulnerability checks are not waived by this classification.
-
 Scanner-controlled stdout and stderr are suppressed and independently limited
 to 4 MiB. A failed vulnerability scan surfaces only up to 32 shape-checked
 `vulnerability GO-… found=… fixed=…` lines; traces and other govulncheck text
@@ -297,43 +272,6 @@ that are not pull requests.
 The tool executes repository tests and approved external analyzers. A repository
 maintainer must therefore treat gate execution as code execution and must not
 run untrusted pull-request code with secrets or write-capable credentials.
-
-### Immutable public Password and GitHub metadata
-
-The scanner recognizes the two complete historical public decoded-pattern
-source lines at `internal/gates/runner.go` under the same detector restriction.
-This preserves immutable Git history without exempting other policy source,
-changed lines or neighboring credential assignments. New source literals are
-fragmented while the generated scanner patterns retain their exact bytes.
-
-Two exact Verkle source-checksum records in `specification/sources.json`
-were recomputed from public `crate-crypto/go-eth-kzg` revision
-`01d14404df5f295f5afb3cf6ca8839382a7243b7`: `api.go` and
-`api_eip7594.go`. Only those complete immutable lines are recognized, not
-arbitrary hashes, manifests or source directories. This scanner disposition
-does not approve the candidate cryptographic backend or remove its documented
-experimental production blockers.
-
-Apart from the Markdown and test-fixture scope for `generic-api-key`
-described above, the central policy recognizes only complete public lines at
-their exact paths and the `generic-api-key` detector. Its historical Password
-`tools/versions.env` allowance covers one exact APIDIFF module identity from
-`c79001812c419c28b2445cc23ae1bd3985b7b6c7`, not arbitrary version-shaped
-assignments or that entire file.
-
-The GitHub `temp_clone_token` example comes from the public `descriptions-next`
-artifact at `417c4fb368fc6a7162ce5f3eeeddce1a9a217747`. The independently
-downloaded artifact matches the historical OpenAPI fixture and source manifest
-SHA-256 `9d85f3a842c0215768f30f83ac7d1595430236fc51ce9c84e344b991a9f6b3da`.
-Only its exact example lines under
-`specification/independent/github-rest-api/api.github.com.2022-11-28.json`
-are recognized; no token class or upstream directory is exempted.
-
-Pinned scanner regressions exercise both Git history and the current tree.
-Altered values, different paths, and adjacent or same-line credential
-assignments must remain findings. The central policy owner must review any
-new immutable record before extending these allowances; public provenance
-does not automatically make a future token or changed artifact acceptable.
 
 Bootstrap proxy archives are size-bounded during download and validated for
 entry count, expanded bytes, path confinement, entry type, and unsafe modes

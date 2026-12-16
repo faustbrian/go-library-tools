@@ -33,6 +33,14 @@ All notable changes to this project are documented in this file.
   This replaces the unreleased structural `CHANGELOG.md` decision-digest
   rule, which is removed together with the 16 exact allowlist entries the
   new scope made redundant. See [Security](docs/security.md).
+- Remove every repository-specific exception from the central secrets
+  policy, which now holds only the `generic-api-key` scope, the CI
+  tooling checkout exclusion and the historical apidiff tool-version
+  identities every repository shares. Repositories carry their own reviewed
+  false positives as exact fingerprints in a root `.gitleaksignore`; a
+  repository that relied on a central exception fails the secrets gate
+  until it adds those entries. The pinned-scanner tests for the removed
+  exceptions are deleted.
 
 - Fail a pull-request run of the reusable `library-ci.yml` workflow or
   `make local-ci` before any secret scan when its base is missing or not a
