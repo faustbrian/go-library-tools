@@ -212,8 +212,12 @@ rules that keep every check of the earlier golangci-lint floor: strict enum
 and sealed sum type exhaustiveness for switches and map literals, where a
 `default` branch does not count, errorlint's checks, noctx, contextcheck,
 ineffassign, unused, Staticcheck's default checks and `nil-flow` in place of
-NilAway, which also reports test files and plain map reads. gosec runs in the
-security gate. A `//glippy:ignore` directive must name one rule and give its
+NilAway, which also reports test files and plain map reads. Five context and
+lifecycle rules report root and detached contexts, stored contexts, `panic`,
+`os.Exit` and `log.Fatal`, the default HTTP client and transport, and HTTP
+clients without a timeout, in every package including `main` and `cmd`; a
+deliberate site is approved in place with a reasoned `//glippy:ignore`. gosec
+runs in the security gate. A `//glippy:ignore` directive must name one rule and give its
 reason, and an unused directive is a finding. glippy does not read
 `//nolint` directives.
 

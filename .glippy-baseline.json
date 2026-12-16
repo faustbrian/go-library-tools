@@ -2,6 +2,13 @@
   "schema_version": 2,
   "entries": [
     {
+      "rule_id": "context/no-background",
+      "path": "cmd/golib/main.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "712037f45d664a3a62666052fa66559e00650f5871f1a2f64c0d3636e14be064",
+      "count": 1
+    },
+    {
       "rule_id": "writer-not-finalized",
       "path": "internal/archivecheck/archive_test.go",
       "message_key": "writer-not-finalized",
@@ -49,6 +56,27 @@
       "message_key": "nil-dereference",
       "source_fingerprint": "f4fca381335a2c46d99961499f06424b6918447f388769d535b3255e64d8c40f",
       "count": 3
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "internal/cli/cli.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "c2f3db8f6b3b46ab4b7ea0622a3e21deac6be26c5479086d88718beb59b5f46c",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "internal/cli/cli.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "e5d0addb49cba7b4009a113b5b29f15f559d14b999b36102193f8f97a6ae304d",
+      "count": 1
+    },
+    {
+      "rule_id": "http/client-timeout",
+      "path": "internal/cli/cli.go",
+      "message_key": "httpclienttimeout",
+      "source_fingerprint": "fdb1e6d7da0248ffdbe810aee7d621a086efc33193b375af6632c0b40bb28237",
+      "count": 1
     },
     {
       "rule_id": "nil-flow",
@@ -128,6 +156,13 @@
       "count": 1
     },
     {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "internal/cohesion/schema.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "3cf5c47f67a7a35b29790eb521b0f3dcd35e3dd89759a03d17aaee4738606d9c",
+      "count": 1
+    },
+    {
       "rule_id": "nil-flow",
       "path": "internal/cohesion/schema_contract_test.go",
       "message_key": "nil-map-write",
@@ -149,6 +184,27 @@
       "count": 1
     },
     {
+      "rule_id": "context/no-background",
+      "path": "internal/docscheck/check.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "37c403b9f22fa85b555d99ae0f2713429833cc6be1680169e75d8b4a41aff2ef",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "internal/docscheck/check.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "573c2a08bbcc79793a761b47b708d3e3f8b14136aad44a2c08e35569c12e124c",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "internal/docscheck/check.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "898f74064f44ea23e189611b8f23991af2962ddad59d03a0e6d47cbfaff9dd50",
+      "count": 1
+    },
+    {
       "rule_id": "unchecked-writer-error",
       "path": "internal/docscheck/lychee_test.go",
       "message_key": "unchecked-writer-error",
@@ -163,10 +219,31 @@
       "count": 1
     },
     {
+      "rule_id": "context/no-background",
+      "path": "internal/gates/gitleaks_sources.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "a26236eead9997b77bd4b01e15ab1297b371426a41b19d2f605fd5ccf733a305",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-stored-context",
+      "path": "internal/gates/gitleaks_sources.go",
+      "message_key": "nostoredcontext",
+      "source_fingerprint": "943ff1d11022d96e3d2c4dff38e7754846162ffd0bea52330152dbaa82d11947",
+      "count": 1
+    },
+    {
       "rule_id": "nil-flow",
       "path": "internal/gates/gosec_projection_limits_internal_test.go",
       "message_key": "nil-map-write",
       "source_fingerprint": "2a13ae75268477ed9e02cc8218875c009f7b053278295a26def22fcf6773337b",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-stored-context",
+      "path": "internal/gates/local_actions.go",
+      "message_key": "nostoredcontext",
+      "source_fingerprint": "5468b9ef200551eb148cc396c48d5e14be0b508e8466b46228fc630448e40745",
       "count": 1
     },
     {
@@ -177,10 +254,24 @@
       "count": 1
     },
     {
+      "rule_id": "context/no-background",
+      "path": "internal/gates/runner.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "46697944632e1a8207f5e37e9796f59b4b63186f076a5bc8262824b9a2c6f264",
+      "count": 1
+    },
+    {
       "rule_id": "nil-flow",
       "path": "internal/gates/runner_internal_test.go",
       "message_key": "nil-map-write",
       "source_fingerprint": "8add5ed83b8129f5ce0725741db6396549ce5120066b9bfb94f04d9eaf3b5733",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "internal/gates/services.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "c74768d63013da4e5b794f805c768a1206ae42cf7126b13d7590fd56534a8c96",
       "count": 1
     },
     {
@@ -196,6 +287,27 @@
       "message_key": "nil-method-call",
       "source_fingerprint": "57bd61403c249f8d5168c000b8e2d2d4a4a105c5b71e82ff1d61038df18c268f",
       "count": 2
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "internal/gates/workflows.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "3107697e87c4b0f02066e408217bf188d2c1744d196109a680f095f0a87d90a5",
+      "count": 1
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "internal/inventory/inventory.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "e46739c02b15cce1f235c2697753f8cf8d63bf5296248c18c517057de8307b79",
+      "count": 3
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "internal/mutation/bootstrap.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "b1166ee8b84dc444a981d20fb8ca063331383bfac3201ee62a61526f4e07139f",
+      "count": 1
     },
     {
       "rule_id": "nil-flow",
@@ -219,6 +331,41 @@
       "count": 8
     },
     {
+      "rule_id": "context/no-stored-context",
+      "path": "internal/repositoryfile/open.go",
+      "message_key": "nostoredcontext",
+      "source_fingerprint": "246f33d7cb453840af4b728d63b8e735518b83a341f36370a509f9e2013708ef",
+      "count": 1
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "internal/securitydocs/cmd/genschemas/main.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "4c06d2005161b75f8a11aad4dae42c2b3b10f0022e63f8adcf6bc70d78f54d95",
+      "count": 3
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "internal/securitydocs/security.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "7f5c037dcff7f0be24ecb6347ea940750009099937b4d9e7796c398825420e24",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "internal/securitydocs/security.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "9e987227f8fbf3ffe736b3db089e97d99bea0324a4f1086cf2798cee3a446c5b",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "internal/securitydocs/security.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "ac31a6438851c48d3c050d9cead4c3ca45b869e45dd2060787c39473c2de1cb6",
+      "count": 1
+    },
+    {
       "rule_id": "nil-flow",
       "path": "internal/securitydocs/security_test.go",
       "message_key": "nil-map-write",
@@ -230,6 +377,13 @@
       "path": "internal/services/rabbitstream_test.go",
       "message_key": "nil-dereference",
       "source_fingerprint": "0f42135f2d3651fced669c4f6c28ce2dd2b6a6e39ca2a7709a895c3bf7ed04ba",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "internal/services/services.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "8037da31d0713c228b88677684f1567b92287b2601b70ccc53a327ff635e0e59",
       "count": 1
     },
     {
