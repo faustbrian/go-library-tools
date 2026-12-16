@@ -11,9 +11,20 @@ All notable changes to this project are documented in this file.
   secrets-gate false positives on checksums, digests and public examples.
   Provider-specific detectors such as `github-pat`, AWS and Stripe still scan
   those files, and `generic-api-key` still scans source and configuration.
-  The 20 exact allowlist entries this made redundant, including the
-  `CHANGELOG.md` decision-digest records, are removed. See
+  The structural `CHANGELOG.md` decision-digest rule and the 20 exact
+  allowlist entries this made redundant are removed. See
   [Security](docs/security.md).
+
+### Fixed
+
+- The secrets gate no longer needs a policy entry for each new decision
+  digest. One rule accepts a `generic-api-key` match in any file named
+  `CHANGELOG.md`, at any depth, only when the match is exactly a decision
+  digest record: an uppercase decision ID, `-DEC-`, three digits, `sha256:`
+  and 64 lowercase hex digits. A key-shaped value on the same line or
+  elsewhere in the file, or a digest record in any other file, still fails.
+  The per-digest Password, Authentication, JSONAPI and OpenAPI changelog
+  entries are removed.
 
 ## 2.9.0 - 2026-12-16
 
