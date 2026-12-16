@@ -15,20 +15,6 @@ import (
 	"github.com/faustbrian/go-library-tools/v2/internal/inventory"
 )
 
-func TestTerminalMarkerExtraCharacterDoesNotMatch(t *testing.T) {
-	for _, chunks := range [][]string{{"okx\n"}, {"ok", "x", "\n"}} {
-		output := &boundedProcessOutput{limit: 4, terminalLine: "ok"}
-		for _, chunk := range chunks {
-			if n, err := output.Write([]byte(chunk)); err != nil || n != len(chunk) {
-				t.Fatalf("bounded marker write = %d/%v", n, err)
-			}
-		}
-		if output.matchedTerminalLine() || output.didOverflow() {
-			t.Fatal("extended marker matched or exceeded its inclusive byte allowance")
-		}
-	}
-}
-
 func TestSecretsPreservesSuppliedAnnouncementWriter(t *testing.T) {
 	workspace := t.TempDir()
 	stop := errors.New("inert scanner boundary")

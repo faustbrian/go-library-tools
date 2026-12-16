@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/faustbrian/go-library-tools/v2/internal/archivecheck"
 	"github.com/faustbrian/go-library-tools/v2/internal/buildinfo"
@@ -41,6 +42,7 @@ Usage:
   golib archive validate --file <path>
   golib security validate --directory <path>
   golib secrets check [--base-sha <commit>]
+  golib secrets check --print-fingerprints
   golib check [--local] [--all|--module <directory>]
   golib check --local --module <directory> [--module <directory> ...]
   golib check --local --base-sha <commit> [--all|--module <directory> ...]
@@ -193,13 +195,20 @@ func executeContext(ctx context.Context, args []string, workingDirectory string,
 		return publishValidationSuccess(ctx, stdout, stderr, "bootstrap archive valid\n")
 	case "secrets":
 		changed := len(args) == 4 && args[1] == "check" && args[2] == "--base-sha" && args[3] != ""
-		if !changed && (len(args) != 2 || args[1] != "check") {
+		fingerprints := len(args) == 3 && args[1] == "check" && args[2] == "--print-fingerprints"
+		if !changed && !fingerprints && (len(args) != 2 || args[1] != "check") {
 			return usage(stderr, "usage: golib secrets check")
+		}
+		if fingerprints && continuousIntegration() {
+			return failure(stderr, errors.New("golib secrets check --print-fingerprints is local-only and refuses to run in CI"))
 		}
 		return withExecutor(root, stdout, stderr, createExecutor, func(executor gates.Executor) error {
 			runner := gates.Runner{Root: root, Executor: executor, Output: stdout}
 			if changed {
 				return runner.SecretsChanges(ctx, args[3])
+			}
+			if fingerprints {
+				return runner.SecretFingerprints(ctx)
 			}
 			return runner.Secrets(ctx)
 		})
@@ -980,4 +989,22 @@ func executeSourceDocumentation(ctx context.Context, args []string, root string,
 		return 1
 	}
 	return 0
+}
+
+// continuousIntegration reports a CI runner, where printing fingerprints of
+// findings into shared logs is refused. CI and GITHUB_ACTIONS count unless
+// empty, false or 0; the other markers count whenever they are non-empty.
+func continuousIntegration() bool {
+	for _, name := range []string{"CI", "GITHUB_ACTIONS"} {
+		value := strings.ToLower(strings.TrimSpace(os.Getenv(name)))
+		if value != "" && value != "false" && value != "0" {
+			return true
+		}
+	}
+	for _, name := range []string{"JENKINS_URL", "TF_BUILD", "TEAMCITY_VERSION", "CODEBUILD_BUILD_ID"} {
+		if os.Getenv(name) != "" {
+			return true
+		}
+	}
+	return false
 }

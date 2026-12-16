@@ -45,7 +45,7 @@ func TestGitleaksCreationFailurePrivacyAndCleanup(t *testing.T) {
 				}}
 				files := gitleaksCreationFiles{mkdir: func(path string, mode os.FileMode) error {
 					freshRoot = filepath.Dir(path)
-					if filepath.Base(path) != "ignore" || mode != 0o700 {
+					if (filepath.Base(path) != "ignore" && filepath.Base(path) != "template" && filepath.Base(path) != "home") || mode != 0o700 {
 						t.Fatal("ignore creation changed ownership or permissions")
 					}
 					if stage == "ignore" {

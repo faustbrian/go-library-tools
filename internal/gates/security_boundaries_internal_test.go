@@ -149,7 +149,7 @@ func TestRepositorySecretScanFailurePreventsEveryModuleExecution(t *testing.T) {
 					}
 					_, _ = io.WriteString(command.Stdout, value)
 				}
-				joined := strings.Join(command.Args, " ")
+				joined := commandLine(command)
 				if strings.Contains(joined, "gitleaks") && strings.Contains(joined, " git ") && stage == "failed history" {
 					return errors.New("owned scanner failure")
 				}
