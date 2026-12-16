@@ -33,6 +33,7 @@
     {"name": "go-http-signature", "classification": "active", "default_branch": "main"},
     {"name": "go-idempotency", "classification": "active", "default_branch": "main"},
     {"name": "go-identifier", "classification": "active", "default_branch": "main"},
+    {"name": "go-identity", "classification": "active", "default_branch": "main"},
     {"name": "go-international", "classification": "active", "default_branch": "main"},
     {"name": "go-json-schema", "classification": "active", "default_branch": "main"},
     {"name": "go-jsonapi", "classification": "active", "default_branch": "main"},
