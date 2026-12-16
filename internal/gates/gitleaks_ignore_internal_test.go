@@ -215,8 +215,8 @@ func TestRepositoryGitleaksIgnorePinnedScanner(t *testing.T) {
 	}
 	t.Setenv("XDG_CONFIG_HOME", xdg)
 	t.Setenv("GIT_CONFIG_COUNT", "1")
-	t.Setenv("GIT_CONFIG_KEY_0", "diff.interHunkContext")
-	t.Setenv("GIT_CONFIG_VALUE_0", "3")
+	t.Setenv("GIT_CONFIG_KEY_0", "core.bigFileThreshold")
+	t.Setenv("GIT_CONFIG_VALUE_0", "1k")
 	credential := func(seed string) string {
 		return "api_key=" + strings.Join([]string{seed, "1b2C3d4E5f6G7h8", "I9j0K1l2M3n4O5p6", "Q7r8S9t0U1v2W3x4"}, "") + "\n"
 	}
@@ -593,6 +593,13 @@ func TestGitleaksScannerIsolatedFromCallerGitConfiguration(t *testing.T) {
 				t.Fatalf("snapshot bundle, init and fetch commands = %d", len(snapshot))
 			}
 			for _, command := range snapshot {
+				if slices.Contains(command.Args, "bundle") {
+					// Reading the caller's repository keeps the caller's Git setup.
+					if len(command.Env) != 0 || command.isolatedGit {
+						t.Fatalf("bundle environment = %v (isolated %t), want the caller's", command.Env, command.isolatedGit)
+					}
+					continue
+				}
 				if !maps.Equal(command.Env, snapshotWant) || !command.isolatedGit {
 					t.Fatalf("snapshot %q environment = %v (isolated %t), want %v", command.Args, command.Env, command.isolatedGit, snapshotWant)
 				}
@@ -661,5 +668,32 @@ func TestProcessEnvironmentIsolatesInheritedGitVariables(t *testing.T) {
 	}
 	if ordinary := process.commandEnvironment(Command{}); !slices.Contains(ordinary, "GIT_DIR=/caller/repository") {
 		t.Fatal("ordinary command lost the caller's Git environment")
+	}
+}
+
+// A bundle refused for repository ownership reports a stable class without
+// echoing Git's message or the repository path; other failures stay generic.
+func TestHistoryBundleOwnershipRefusalIsClassified(t *testing.T) {
+	for _, scenario := range []struct{ stderr, want string }{
+		{"fatal: detected dubious ownership in repository at '/private/owner-marker'\n", "history bundle creation failed: repository ownership not trusted by git"},
+		{"fatal: private-failure-marker\n", "bounded history bundle creation failed"},
+	} {
+		root, _, write, commit := changedSecretFixture(t)
+		write("README.md", "fixture\n")
+		commit()
+		runner := Runner{Root: root, Executor: workspaceExecutor{directory: t.TempDir(), emptySourceInventory: true, run: func(ctx context.Context, command Command) error {
+			if command.Name == "git" && slices.Contains(command.Args, "bundle") {
+				_, _ = io.WriteString(command.Stderr, scenario.stderr)
+				return errors.New("exit status 128")
+			}
+			if command.Name == "git" {
+				return runFixtureGit(ctx, command)
+			}
+			return errors.New("unexpected command")
+		}}}
+		err := runner.Secrets(t.Context())
+		if err == nil || !strings.Contains(err.Error(), scenario.want) || strings.Contains(err.Error(), "marker") {
+			t.Fatalf("bundle failure = %v, want %q", err, scenario.want)
+		}
 	}
 }

@@ -168,17 +168,26 @@ func (runner Runner) createGitleaksSourcesWithFiles(ctx context.Context, files g
 		return gitleaksSources{}, nil, errors.Join(errors.New("create bounded history bundle"), cleanup())
 	}
 	boundedBundle := &boundedSourceFile{file: bundle, limit: limits.bytes}
-	stderr := &boundedProcessOutput{limit: maximumSecurityProcessOutput}
+	// The bundle reads the caller's repository with the caller's normal Git
+	// environment (safe.directory, credential helpers, partial-clone transport).
+	// Its stderr is kept only to classify a refusal, never echoed.
+	stderr := &sourceInventoryOutput{}
+	stderr.limit = maximumSecurityProcessOutput
+	defer func() { clear(stderr.data.Bytes()); stderr.data.Reset() }()
 	bundleRef, fetchRef := "--all", "+refs/*:refs/golib-source/*"
 	bundleArguments := []string{"-C", runner.Root, "bundle", "create", "-"}
 	if runner.secretChanges != nil {
 		bundleRef, fetchRef = "HEAD", "HEAD:refs/golib-source/head"
 		bundleArguments = append([]string{"--no-replace-objects", "-c", "core.fsmonitor=false"}, bundleArguments...)
 	}
-	err = runner.Executor.Run(ctx, Command{Name: "git", Args: append(bundleArguments, bundleRef), Dir: workspace.TemporaryDirectory(), Env: gitleaksSnapshotEnvironment(sources.home), Stdout: boundedBundle, Stderr: stderr, boundedScanner: true, isolatedGit: true})
+	err = runner.Executor.Run(ctx, Command{Name: "git", Args: append(bundleArguments, bundleRef), Dir: workspace.TemporaryDirectory(), Stdout: boundedBundle, Stderr: stderr, boundedScanner: true})
 	closeErr := bundle.Close()
 	if err != nil || closeErr != nil || ctx.Err() != nil || boundedBundle.didOverflow() || stderr.didOverflow() {
-		return gitleaksSources{}, nil, errors.Join(sourceCommandError{class: "bounded history bundle creation failed", cause: err}, ctx.Err(), cleanup())
+		class := "bounded history bundle creation failed"
+		if err != nil && !stderr.didOverflow() && strings.Contains(stderr.String(), "dubious ownership") {
+			class = "history bundle creation failed: repository ownership not trusted by git"
+		}
+		return gitleaksSources{}, nil, errors.Join(sourceCommandError{class: class, cause: err}, ctx.Err(), cleanup())
 	}
 	commands := []Command{
 		{Name: "git", Args: []string{"init", "--quiet", "--template=" + sources.template, "--", sources.history}, Dir: workspace.TemporaryDirectory(), Env: gitleaksSnapshotEnvironment(sources.home)},

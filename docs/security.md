@@ -142,10 +142,15 @@ configuration are disabled (`GIT_CONFIG_GLOBAL=/dev/null`,
 system attributes are disabled (`GIT_ATTR_NOSYSTEM=1`); `GIT_DIFF_OPTS` is
 empty; and `GIT_TEMPLATE_DIR` is an empty task-owned directory. The history
 snapshot is created from that same empty template, so it carries no copied
-config or attributes, and its own bundle, init and fetch commands run with the
+config or attributes, and its own init, fetch and object checks run with the
 same configuration isolation (dropped `GIT_*` variables, empty `HOME` and
 `XDG_CONFIG_HOME`, no personal, system or command-scope configuration), so
-settings such as `url.insteadOf` cannot change the snapshot either. A local scan therefore ignores personal and system Git
+settings such as `url.insteadOf` cannot change the snapshot either. Only the
+bundle that reads the caller's repository keeps the caller's Git environment,
+so its `safe.directory`, credential helpers and partial-clone transport still
+apply; a refusal because Git does not trust the repository's ownership is
+reported as "history bundle creation failed: repository ownership not trusted
+by git" without echoing paths. A local scan therefore ignores personal and system Git
 configuration, attributes (including the XDG default
 `~/.config/git/attributes`), templates and command-scope configuration, such
 as log formats, `log.showRoot`, `core.bigFileThreshold` or an attributes file

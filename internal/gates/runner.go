@@ -810,8 +810,9 @@ func gitleaksScannerEnvironment(template, home string) map[string]string {
 }
 
 // gitleaksSnapshotEnvironment is the configuration isolation the history
-// snapshot's own bundle, init, fetch and object checks also use, so caller
-// settings such as url.insteadOf or fetch options cannot change the snapshot.
+// snapshot's own init, fetch and object checks also use, so caller settings
+// such as url.insteadOf or fetch options cannot change the snapshot. The
+// bundle that reads the caller's repository keeps the caller's environment.
 func gitleaksSnapshotEnvironment(home string) map[string]string {
 	return map[string]string{
 		"HOME":                  home,
