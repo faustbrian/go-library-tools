@@ -733,6 +733,15 @@ func (runner *Runner) scanSelectedSecurity(ctx context.Context, output io.Writer
 }
 
 func (runner Runner) runRepositorySecrets(ctx context.Context, output io.Writer, attribution string) error {
+	return runner.withGitleaksScans(ctx, func(stage, directory string, args []string) error {
+		return runner.securityTool(ctx, output, attribution, stage, directory, gitleaksTool, args...)
+	})
+}
+
+// withGitleaksScans owns the generated configuration, the validated repository
+// ignore entries and the bounded source snapshots for one secret scan, and
+// runs the history scan before the current-tree scan.
+func (runner Runner) withGitleaksScans(ctx context.Context, scan func(stage, directory string, args []string) error) error {
 	if runner.secretChanges != nil {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, changedSecretBudget)
@@ -750,24 +759,21 @@ func (runner Runner) runRepositorySecrets(ctx context.Context, output io.Writer,
 	if err != nil {
 		return errors.Join(err, cleanupSecrets())
 	}
-	historyIgnore, currentIgnore, err := writeGitleaksIgnores(sources.ignoreRoot, ignore)
-	if err != nil {
+	if err := writeGitleaksIgnore(sources.ignoreRoot, ignore); err != nil {
 		return errors.Join(err, cleanupSources(), cleanupSecrets())
 	}
 	logOptions := "--all"
 	if runner.secretChanges != nil {
 		logOptions = "--full-history --diff-merges=first-parent --no-renames --no-ext-diff --no-textconv " + runner.secretChanges.base + ".." + runner.secretChanges.head
 	}
-	if err := runner.securityTool(ctx, output, attribution, "secrets-history", sources.history,
-		"github.com/zricethezav/gitleaks/v8@"+gitleaksVersion,
-		"git", ".", "--config", configPath, "--log-opts="+logOptions, "--ignore-gitleaks-allow",
-		"--gitleaks-ignore-path", historyIgnore, "--no-banner", "--redact"); err != nil {
+	if err := scan("secrets-history", sources.history, []string{
+		"git", ".", "--config", configPath, "--log-opts=" + logOptions, "--ignore-gitleaks-allow",
+		"--gitleaks-ignore-path", sources.ignoreRoot, "--no-banner", "--redact"}); err != nil {
 		return errors.Join(err, cleanupSources(), cleanupSecrets())
 	}
-	if err := runner.securityTool(ctx, output, attribution, "secrets-current-tree", sources.current,
-		"github.com/zricethezav/gitleaks/v8@"+gitleaksVersion,
+	if err := scan("secrets-current-tree", sources.current, []string{
 		"dir", ".", "--config", configPath, "--ignore-gitleaks-allow",
-		"--gitleaks-ignore-path", currentIgnore, "--no-banner", "--redact"); err != nil {
+		"--gitleaks-ignore-path", sources.ignoreRoot, "--no-banner", "--redact"}); err != nil {
 		return errors.Join(err, cleanupSources(), cleanupSecrets())
 	}
 	if err := cleanupSources(); err != nil {
@@ -777,6 +783,18 @@ func (runner Runner) runRepositorySecrets(ctx context.Context, output io.Writer,
 		return fmt.Errorf("remove temporary gitleaks config: %w", err)
 	}
 	return nil
+}
+
+// gitleaksEnvironment pins the scanner child environment. The history scan
+// ignores personal and system Git configuration: log or date formats change
+// the patch headers gitleaks parses and drop commit attribution.
+func gitleaksEnvironment(args []string) map[string]string {
+	environment := map[string]string{"GOWORK": "off"}
+	if len(args) > 0 && args[0] == "git" {
+		environment["GIT_CONFIG_GLOBAL"] = os.DevNull
+		environment["GIT_CONFIG_NOSYSTEM"] = "1"
+	}
+	return environment
 }
 
 func checkSecuritySuppressions(root string) error {
@@ -965,7 +983,7 @@ func (runner Runner) goTool(ctx context.Context, output io.Writer, module, gate,
 }
 
 func (runner Runner) securityTool(ctx context.Context, output io.Writer, module, gate, directory, tool string, args ...string) (result error) {
-	gitleaks := tool == "github.com/zricethezav/gitleaks/v8@"+gitleaksVersion
+	gitleaks := tool == gitleaksTool
 	gosec := tool == "github.com/securego/gosec/v2/cmd/gosec@"+gosecVersion
 	govulncheck := tool == "golang.org/x/vuln/cmd/govulncheck@"+govulncheckVersion
 	if gosec {
@@ -1005,6 +1023,9 @@ func (runner Runner) securityTool(ctx context.Context, output io.Writer, module,
 				name, scannerArguments = binary, args
 			}
 			environment := map[string]string{"GOWORK": "off"}
+			if gitleaks {
+				environment = gitleaksEnvironment(args)
+			}
 			if gosec {
 				// The owned source scanner is read-only, not an AI autofix client.
 				environment["GOSEC_AI_PROVIDER"] = ""

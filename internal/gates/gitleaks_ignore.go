@@ -2,6 +2,7 @@ package gates
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -9,12 +10,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 )
 
 const (
+	gitleaksTool                 = "github.com/zricethezav/gitleaks/v8@" + gitleaksVersion
 	maximumGitleaksIgnoreBytes   = 1 << 20
 	maximumGitleaksIgnoreEntries = 10_000
 	repositoryGitleaksIgnoreName = ".gitleaksignore"
@@ -28,11 +31,12 @@ var (
 )
 
 // repositoryGitleaksIgnore holds a repository's reviewed exact fingerprints.
-// Commit-bound entries only reach the history scan and path-bound entries only
-// reach the current-tree scan, so one entry never suppresses a finding in every
-// commit that shares its path, rule and line.
+// Both scans receive every entry and use gitleaks' own matching: a path-bound
+// entry suppresses that exact path, rule and line in history and the current
+// tree, so it survives squash merges, while a commit-bound entry suppresses
+// only that commit's finding.
 type repositoryGitleaksIgnore struct {
-	history, current []string
+	entries []string
 }
 
 // loadRepositoryGitleaksIgnore reads the repository-root ignore file once.
@@ -93,11 +97,7 @@ func parseGitleaksIgnore(content []byte) (repositoryGitleaksIgnore, error) {
 			return repositoryGitleaksIgnore{}, fmt.Errorf("%w (line %d)", errRepositoryGitleaksIgnore, index+1)
 		}
 		seen[value] = true
-		if strings.Count(value, ":") == 3 {
-			ignore.history = append(ignore.history, value)
-		} else {
-			ignore.current = append(ignore.current, value)
-		}
+		ignore.entries = append(ignore.entries, value)
 	}
 	return ignore, nil
 }
@@ -123,27 +123,97 @@ func validGitleaksFingerprint(value string) bool {
 		gitleaksIgnoreLine.MatchString(line)
 }
 
-// writeGitleaksIgnores gives each scan its own task-owned ignore directory.
-// The scanner never reads the repository's own file.
-func writeGitleaksIgnores(ignoreRoot string, ignore repositoryGitleaksIgnore) (history, current string, err error) {
-	history, current = filepath.Join(ignoreRoot, "history-ignore"), filepath.Join(ignoreRoot, "current-ignore")
-	for directory, entries := range map[string][]string{history: ignore.history, current: ignore.current} {
-		if err := os.Mkdir(directory, 0o700); err != nil {
-			return "", "", errors.New("create gitleaks ignore directory")
-		}
-		if len(entries) == 0 {
-			continue
-		}
-		content := strings.Join(entries, "\n") + "\n"
-		// #nosec G304 -- the path is beneath the freshly created task-owned ignore root
-		file, err := os.OpenFile(filepath.Join(directory, repositoryGitleaksIgnoreName), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+// writeGitleaksIgnore writes the validated entries to the task-owned ignore
+// root that both scans read. The scanner never reads the repository's file.
+func writeGitleaksIgnore(ignoreRoot string, ignore repositoryGitleaksIgnore) error {
+	if len(ignore.entries) == 0 {
+		return nil
+	}
+	// #nosec G304 -- the path is beneath the freshly created task-owned ignore root
+	file, err := os.OpenFile(filepath.Join(ignoreRoot, repositoryGitleaksIgnoreName), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return errors.New("create gitleaks ignore file")
+	}
+	_, writeErr := io.WriteString(file, strings.Join(ignore.entries, "\n")+"\n")
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		return errors.New("write gitleaks ignore file")
+	}
+	return nil
+}
+
+// The fingerprint template emits only gitleaks' commit:path:rule:line or
+// path:rule:line identities, never match or secret text.
+const gitleaksFingerprintTemplate = "{{range .}}{{.Fingerprint}}\n{{end}}"
+
+type gitleaksFingerprintOutput struct {
+	data bytes.Buffer
+	boundedProcessOutput
+}
+
+func (output *gitleaksFingerprintOutput) Write(value []byte) (int, error) {
+	n, err := output.boundedProcessOutput.Write(value)
+	if !output.didOverflow() {
+		_, _ = output.data.Write(value)
+	}
+	return n, err
+}
+
+// SecretFingerprints prints the exact fingerprint of every finding the
+// repository secret scan still reports after the repository's ignore entries,
+// one per line, so a reviewed false positive can be added to .gitleaksignore.
+// It runs the same bounded snapshots and generated policy as Secrets.
+func (runner Runner) SecretFingerprints(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	output := runner.Output
+	if output == nil {
+		output = io.Discard
+	}
+	var fingerprints []string
+	seen := make(map[string]bool)
+	err := runner.withGitleaksScans(ctx, func(stage, directory string, args []string) (result error) {
+		template, cleanup, err := runner.createOwnedPolicy("gitleaks fingerprints", "gitleaks-fingerprints-*.tmpl", gitleaksFingerprintTemplate)
 		if err != nil {
-			return "", "", errors.New("create gitleaks ignore file")
+			return err
 		}
-		_, writeErr := io.WriteString(file, content)
-		if err := errors.Join(writeErr, file.Close()); err != nil {
-			return "", "", errors.New("write gitleaks ignore file")
+		defer func() { result = errors.Join(result, cleanup()) }()
+		args = append(slices.Clone(args), "--exit-code=42", "--report-format=template", "--report-path=-", "--report-template", template)
+		stdout := &gitleaksFingerprintOutput{}
+		stdout.limit = maximumSecurityProcessOutput
+		stderr := &boundedProcessOutput{limit: maximumSecurityProcessOutput, terminalLine: "exit status 42"}
+		defer func() { clear(stdout.data.Bytes()); stdout.data.Reset() }()
+		runErr := runner.Executor.Run(ctx, Command{
+			cacheClass: verifierCache, Name: "go", Args: append([]string{"run", gitleaksTool}, args...),
+			Dir: directory, Env: gitleaksEnvironment(args), boundedScanner: true, Stdout: stdout, Stderr: stderr,
+		})
+		if stdout.didOverflow() || stderr.didOverflow() {
+			return fmt.Errorf("%s: gitleaks fingerprint output exceeded %d bytes", stage, maximumSecurityProcessOutput)
+		}
+		if runErr != nil && (ctx.Err() != nil || !stderr.matchedTerminalLine()) {
+			return errors.Join(fmt.Errorf("%s: gitleaks fingerprint scan failed", stage), ctx.Err())
+		}
+		for _, line := range strings.Split(stdout.data.String(), "\n") {
+			if line == "" {
+				continue
+			}
+			if !validGitleaksFingerprint(line) {
+				return fmt.Errorf("%s: gitleaks reported a fingerprint outside the accepted format", stage)
+			}
+			if !seen[line] {
+				seen[line] = true
+				fingerprints = append(fingerprints, line)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, fingerprint := range fingerprints {
+		if _, err := fmt.Fprintln(output, fingerprint); err != nil {
+			return fmt.Errorf("write secret fingerprints: %w", err)
 		}
 	}
-	return history, current, nil
+	return nil
 }

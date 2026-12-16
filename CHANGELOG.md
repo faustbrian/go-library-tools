@@ -7,16 +7,25 @@ All notable changes to this project are documented in this file.
 ### Added
 
 - Accept a repository-root `.gitleaksignore` in security-enabled checks
-  when every entry is an exact gitleaks fingerprint:
-  `<commit>:<path>:<rule-id>:<line>` for a history finding or
-  `<path>:<rule-id>:<line>` for a current-tree finding. A repository can
-  then clear a reviewed false positive without a Tools change or release.
-  Symlinks, oversized files, wildcards, path-only or rule-only lines and
-  any other content still fail the gate, with a diagnostic that names only
-  the line number. Commit-bound entries apply only to the history scan and
-  path-bound entries only to the current-tree scan, in full and
-  changed-range runs. Inline `gitleaks:allow` stays ignored. See
-  [Security](docs/security.md).
+  when every entry is an exact gitleaks fingerprint. A
+  `<path>:<rule-id>:<line>` entry suppresses that exact path, rule and line
+  in history and the current tree, so it survives squash merges; a
+  `<commit>:<path>:<rule-id>:<line>` entry suppresses only that commit's
+  history finding. A repository can then clear a reviewed false positive
+  without a Tools change or release. Symlinks, oversized files, wildcards,
+  path-only or rule-only lines and any other content still fail the gate,
+  with a diagnostic that names only the line number. The entries apply in
+  full and changed-range runs, and inline `gitleaks:allow` stays ignored.
+  See [Security](docs/security.md).
+- Add `golib secrets check --print-fingerprints`, which prints the exact
+  fingerprint of every remaining secret finding for a `.gitleaksignore`
+  entry, never match or secret text. It refuses to run in CI.
+
+### Changed
+
+- Run the gitleaks history scan without personal or system Git
+  configuration, so log or date settings cannot drop commit attribution
+  from findings.
 
 ### Fixed
 

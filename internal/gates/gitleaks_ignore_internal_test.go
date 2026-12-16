@@ -1,6 +1,8 @@
 package gates
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -27,15 +29,18 @@ func TestParseGitleaksIgnoreAcceptsOnlyExactFingerprints(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse error = %v", err)
 	}
-	if !slices.Equal(ignore.history, []string{ignoreTestCommit + ":docs/example.md:generic-api-key:12"}) {
-		t.Fatalf("history fingerprints = %q", ignore.history)
+	want := []string{
+		ignoreTestCommit + ":docs/example.md:generic-api-key:12",
+		"testdata/fixture.json:github-pat:3",
+		"nested/dir/file.go:aws-access-token:0",
+		"docs/with space.md:generic-api-key:4",
 	}
-	if !slices.Equal(ignore.current, []string{"testdata/fixture.json:github-pat:3", "nested/dir/file.go:aws-access-token:0", "docs/with space.md:generic-api-key:4"}) {
-		t.Fatalf("current fingerprints = %q", ignore.current)
+	if !slices.Equal(ignore.entries, want) {
+		t.Fatalf("fingerprints = %q", ignore.entries)
 	}
 	for _, empty := range []string{"", "\n", "# only a comment\n"} {
 		ignore, err := parseGitleaksIgnore([]byte(empty))
-		if err != nil || len(ignore.history) != 0 || len(ignore.current) != 0 {
+		if err != nil || len(ignore.entries) != 0 {
 			t.Fatalf("empty ignore %q = %#v, %v", empty, ignore, err)
 		}
 	}
@@ -104,7 +109,7 @@ func TestParseGitleaksIgnoreRejectsEverythingElseWithoutEchoingContent(t *testin
 func TestLoadRepositoryGitleaksIgnoreRequiresRegularFile(t *testing.T) {
 	t.Run("absent", func(t *testing.T) {
 		ignore, err := loadRepositoryGitleaksIgnore(t.TempDir())
-		if err != nil || len(ignore.history)+len(ignore.current) != 0 {
+		if err != nil || len(ignore.entries) != 0 {
 			t.Fatalf("absent ignore = %#v, %v", ignore, err)
 		}
 	})
@@ -114,7 +119,7 @@ func TestLoadRepositoryGitleaksIgnoreRequiresRegularFile(t *testing.T) {
 			t.Fatal(err)
 		}
 		ignore, err := loadRepositoryGitleaksIgnore(root)
-		if err != nil || len(ignore.history)+len(ignore.current) != 0 {
+		if err != nil || len(ignore.entries) != 0 {
 			t.Fatalf("directory ignore = %#v, %v", ignore, err)
 		}
 	})
@@ -124,7 +129,7 @@ func TestLoadRepositoryGitleaksIgnoreRequiresRegularFile(t *testing.T) {
 			t.Fatal(err)
 		}
 		ignore, err := loadRepositoryGitleaksIgnore(root)
-		if err != nil || !slices.Equal(ignore.current, []string{"docs/a.md:generic-api-key:1"}) {
+		if err != nil || !slices.Equal(ignore.entries, []string{"docs/a.md:generic-api-key:1"}) {
 			t.Fatalf("valid ignore = %#v, %v", ignore, err)
 		}
 	})
@@ -161,41 +166,24 @@ func TestLoadRepositoryGitleaksIgnoreRequiresRegularFile(t *testing.T) {
 	})
 }
 
-// The pinned scanner honours exactly the reviewed fingerprints: commit-bound
-// entries in the history scan, path-bound entries in the current-tree scan, a
-// second finding still fails, and the same rules apply to changed-range scans.
+// The pinned scanner honours gitleaks' own fingerprint semantics: a
+// path-bound entry clears that exact path, rule and line in history and the
+// current tree, a commit-bound entry clears only that commit's history
+// finding, and printed fingerprints round-trip into a passing ignore file.
+// The process Git configuration is left as the caller has it: the runner
+// itself neutralises personal Git settings for the history scan.
 func TestRepositoryGitleaksIgnorePinnedScanner(t *testing.T) {
 	if os.Getenv("GOLIB_GITLEAKS_INTEGRATION") != "1" {
 		t.Skip("opt-in pinned scanner integration")
 	}
-	// A personal log or date format changes the patch headers gitleaks parses
-	// and drops commit attribution, so the fixture uses a neutral Git config.
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	credential := func(seed string) string {
 		return "api_key=" + strings.Join([]string{seed, "1b2C3d4E5f6G7h8", "I9j0K1l2M3n4O5p6", "Q7r8S9t0U1v2W3x4"}, "") + "\n"
 	}
-	root, configPath := gitleaksRepository(t, map[string]string{
+	root, _ := gitleaksRepository(t, map[string]string{
 		"README.md": "fixture\n",
 		"a.txt":     credential("A"),
 		"b.txt":     credential("B"),
 	})
-	fingerprints := func(mode string) map[string]string {
-		t.Helper()
-		findings, output, err := runGitleaksIntegration(t, root, configPath, mode)
-		byFile := make(map[string]string)
-		for _, finding := range findings {
-			byFile[filepath.ToSlash(finding.File)] = finding.Fingerprint
-		}
-		if err == nil || byFile["a.txt"] == "" || byFile["b.txt"] == "" {
-			t.Fatalf("%s baseline findings = %#v, error = %v, output = %q", mode, findings, err, output)
-		}
-		return byFile
-	}
-	history, current := fingerprints("git"), fingerprints("dir")
-	if strings.Count(history["a.txt"], ":") != 3 || strings.Count(current["a.txt"], ":") != 2 {
-		t.Fatalf("unexpected fingerprint shapes: %q / %q", history["a.txt"], current["a.txt"])
-	}
 	executor, cleanup, err := NewProcessExecutor(root, io.Discard, io.Discard)
 	if err != nil {
 		t.Fatal("executor setup failed")
@@ -205,30 +193,78 @@ func TestRepositoryGitleaksIgnorePinnedScanner(t *testing.T) {
 			t.Error("executor cleanup failed")
 		}
 	})
+	runner := Runner{Root: root, Executor: executor}
 	ignorePath := filepath.Join(root, ".gitleaksignore")
-	scan := func(lines ...string) error {
+	writeIgnore := func(lines ...string) {
 		t.Helper()
 		if err := os.WriteFile(ignorePath, []byte("# reviewed\n"+strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		return Runner{Root: root, Executor: executor}.Secrets(t.Context())
 	}
-	if err := scan(history["a.txt"], history["b.txt"], current["a.txt"], current["b.txt"]); err != nil {
-		t.Fatalf("exact fingerprints for every finding did not suppress them: %v", err)
+	scan := func(lines ...string) error {
+		t.Helper()
+		writeIgnore(lines...)
+		return runner.Secrets(t.Context())
 	}
-	err = scan(history["a.txt"], history["b.txt"], current["a.txt"])
-	if !singleFinding(err, "secrets-current-tree") {
-		t.Fatalf("second current-tree finding did not fail alone: %v", err)
+	printFingerprints := func() []string {
+		t.Helper()
+		var printed bytes.Buffer
+		printer := runner
+		printer.Output = &printed
+		if err := printer.SecretFingerprints(t.Context()); err != nil {
+			t.Fatalf("print fingerprints: %v", err)
+		}
+		for _, seed := range []string{"A", "B", "C"} {
+			if strings.Contains(printed.String(), strings.TrimSpace(credential(seed))[len("api_key="):]) {
+				t.Fatal("printed fingerprints contain secret material")
+			}
+		}
+		if _, err := parseGitleaksIgnore(printed.Bytes()); err != nil {
+			t.Fatalf("printed fingerprints do not parse: %v", err)
+		}
+		return strings.Fields(printed.String())
 	}
-	err = scan(history["a.txt"], current["a.txt"], current["b.txt"])
-	if !singleFinding(err, "secrets-history") {
+	printed := printFingerprints()
+	history, current := make(map[string]string), make(map[string]string)
+	for _, fingerprint := range printed {
+		fields := strings.Split(fingerprint, ":")
+		if len(fields) == 4 {
+			history[fields[1]] = fingerprint
+		} else {
+			current[fields[0]] = fingerprint
+		}
+	}
+	if len(printed) != 4 || history["a.txt"] == "" || history["b.txt"] == "" || current["a.txt"] == "" || current["b.txt"] == "" {
+		t.Fatalf("printed fingerprints = %q, want commit-bound and path-bound entries for both findings", printed)
+	}
+	if err := scan(printed...); err != nil {
+		t.Fatalf("printed fingerprints did not clear their findings: %v", err)
+	}
+	if again := printFingerprints(); len(again) != 0 {
+		t.Fatalf("fingerprints remain after their entries: %q", again)
+	}
+	// A path-bound entry clears the same path, rule and line in history too,
+	// so it survives a squash merge that changes the commit.
+	if err := scan(current["a.txt"], current["b.txt"]); err != nil {
+		t.Fatalf("path-bound entries did not clear history findings: %v", err)
+	}
+	otherLine := strings.TrimSuffix(current["b.txt"], ":1") + ":2"
+	if otherLine == current["b.txt"] {
+		t.Fatalf("unexpected finding line in %q", current["b.txt"])
+	}
+	if err := scan(current["a.txt"], otherLine); !singleFinding(err, "secrets-history") {
+		t.Fatalf("an entry for a different line cleared the finding: %v", err)
+	}
+	otherPath := "c.txt" + strings.TrimPrefix(current["b.txt"], "b.txt")
+	if err := scan(current["a.txt"], otherPath); !singleFinding(err, "secrets-history") {
+		t.Fatalf("an entry for a different path cleared the finding: %v", err)
+	}
+	// A commit-bound entry clears only that commit's history finding.
+	if err := scan(history["a.txt"], history["b.txt"], current["a.txt"]); !singleFinding(err, "secrets-current-tree") {
+		t.Fatalf("commit-bound entry cleared a current-tree finding: %v", err)
+	}
+	if err := scan(history["a.txt"], current["a.txt"]); !singleFinding(err, "secrets-history") {
 		t.Fatalf("second history finding did not fail alone: %v", err)
-	}
-	// Path-bound entries never reach the history scan, so they cannot suppress
-	// the same path, rule and line in every commit.
-	err = scan(current["a.txt"], current["b.txt"])
-	if err == nil || !strings.Contains(err.Error(), "secrets-history") {
-		t.Fatalf("path-bound fingerprints suppressed history findings: %v", err)
 	}
 	for _, malformed := range [][]string{{"a.txt:*:1"}, {"a.txt"}, {history["a.txt"], "*"}} {
 		if err := scan(malformed...); !errors.Is(err, errRepositoryGitleaksIgnore) {
@@ -239,25 +275,25 @@ func TestRepositoryGitleaksIgnorePinnedScanner(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := filepath.Join(t.TempDir(), "reviewed")
-	if err := os.WriteFile(target, []byte(strings.Join([]string{history["a.txt"], history["b.txt"], current["a.txt"], current["b.txt"]}, "\n")+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(target, []byte(strings.Join(printed, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(target, ignorePath); err != nil {
 		t.Fatal(err)
 	}
-	if err := (Runner{Root: root, Executor: executor}).Secrets(t.Context()); !errors.Is(err, errRepositoryGitleaksIgnore) {
+	if err := runner.Secrets(t.Context()); !errors.Is(err, errRepositoryGitleaksIgnore) {
 		t.Fatalf("symlinked ignore error = %v", err)
 	}
 	if err := os.Remove(ignorePath); err != nil {
 		t.Fatal(err)
 	}
 
-	// Changed-range scans apply the same reviewed fingerprints.
+	// Changed-range scans apply the same entries.
 	git := func(args ...string) string {
 		t.Helper()
 		command := exec.CommandContext(t.Context(), "git", args...)
 		command.Dir = root
-		command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+		command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 		output, err := command.Output()
 		if err != nil {
 			t.Fatalf("git %v failed", args)
@@ -271,24 +307,24 @@ func TestRepositoryGitleaksIgnorePinnedScanner(t *testing.T) {
 	git("add", "--", "c.txt")
 	git("-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-qm", "fixture")
 	changed := func() error {
-		return Runner{Root: root, Executor: executor}.SecretsChanges(t.Context(), base)
+		return runner.SecretsChanges(t.Context(), base)
 	}
 	if err := changed(); !singleFinding(err, "secrets-history") {
 		t.Fatalf("changed credential was not found: %v", err)
 	}
-	added := fingerprints("git")["c.txt"]
-	addedCurrent := fingerprints("dir")["c.txt"]
-	if err := os.WriteFile(ignorePath, []byte(added+"\n"+addedCurrent+"\n"), 0o600); err != nil {
-		t.Fatal(err)
+	writeIgnore(current["a.txt"], current["b.txt"])
+	var added string
+	for _, fingerprint := range printFingerprints() {
+		if strings.HasPrefix(fingerprint, "c.txt:") {
+			added = fingerprint
+		}
 	}
+	if added == "" {
+		t.Fatal("no path-bound fingerprint printed for the changed finding")
+	}
+	writeIgnore(current["a.txt"], current["b.txt"], added)
 	if err := changed(); err != nil {
-		t.Fatalf("changed-range scan ignored reviewed fingerprints: %v", err)
-	}
-	if err := os.WriteFile(ignorePath, []byte(added+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := changed(); !singleFinding(err, "secrets-current-tree") {
-		t.Fatalf("changed current-tree finding escaped without its fingerprint: %v", err)
+		t.Fatalf("changed-range scan ignored a reviewed path-bound entry: %v", err)
 	}
 }
 
@@ -297,4 +333,79 @@ func TestRepositoryGitleaksIgnorePinnedScanner(t *testing.T) {
 func singleFinding(err error, stage string) bool {
 	return err != nil && strings.Contains(err.Error(), stage+":") && strings.Contains(err.Error(), "secret-findings") &&
 		strings.Count(err.Error(), "secret-location ") == 1
+}
+
+// SecretFingerprints prints only validated fingerprints, isolates the history
+// scan from personal Git configuration and refuses scanner output outside the
+// fingerprint format instead of echoing it.
+func TestSecretFingerprintsPrintsOnlyValidatedIdentities(t *testing.T) {
+	for _, scenario := range []string{"findings", "clean", "unexpected output", "scanner failure"} {
+		t.Run(scenario, func(t *testing.T) {
+			root, _, write, commit := changedSecretFixture(t)
+			write("README.md", "fixture\n")
+			head := commit()
+			const leaked = "api_key=must-not-appear"
+			var environments []map[string]string
+			runner := Runner{Root: root, Executor: workspaceExecutor{directory: t.TempDir(), emptySourceInventory: true, run: func(ctx context.Context, command Command) error {
+				if command.Name == "git" {
+					process := exec.CommandContext(ctx, command.Name, command.Args...)
+					process.Dir, process.Stdout, process.Stderr = command.Dir, command.Stdout, command.Stderr
+					process.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+					return process.Run()
+				}
+				if !slices.Contains(command.Args, gitleaksTool) {
+					return errors.New("unexpected command")
+				}
+				environments = append(environments, command.Env)
+				history := slices.Contains(command.Args, "git")
+				switch scenario {
+				case "clean":
+					return nil
+				case "scanner failure":
+					_, _ = io.WriteString(command.Stderr, leaked+"\nexit status 1\n")
+					return errors.New("exit status 1")
+				case "unexpected output":
+					_, _ = io.WriteString(command.Stdout, leaked+"\n")
+				default:
+					line := "docs/a.md:generic-api-key:3\n"
+					if history {
+						line = head + ":docs/a.md:generic-api-key:3\n" + head + ":docs/a.md:generic-api-key:3\n"
+					}
+					_, _ = io.WriteString(command.Stdout, line)
+				}
+				_, _ = io.WriteString(command.Stderr, "exit status 42\n")
+				return errors.New("exit status 1")
+			}}}
+			var output bytes.Buffer
+			runner.Output = &output
+			err := runner.SecretFingerprints(t.Context())
+			if strings.Contains(output.String(), leaked) || (err != nil && strings.Contains(err.Error(), leaked)) {
+				t.Fatalf("scanner text leaked: output=%q error=%v", output.String(), err)
+			}
+			switch scenario {
+			case "findings":
+				want := head + ":docs/a.md:generic-api-key:3\ndocs/a.md:generic-api-key:3\n"
+				if err != nil || output.String() != want {
+					t.Fatalf("printed = %q, error = %v", output.String(), err)
+				}
+				if _, err := parseGitleaksIgnore(output.Bytes()); err != nil {
+					t.Fatalf("printed fingerprints do not parse: %v", err)
+				}
+			case "clean":
+				if err != nil || output.Len() != 0 {
+					t.Fatalf("clean printed = %q, error = %v", output.String(), err)
+				}
+			default:
+				if err == nil || output.Len() != 0 {
+					t.Fatalf("%s printed = %q, error = %v", scenario, output.String(), err)
+				}
+			}
+			if len(environments) == 0 || environments[0]["GIT_CONFIG_GLOBAL"] != os.DevNull || environments[0]["GIT_CONFIG_NOSYSTEM"] != "1" {
+				t.Fatalf("history scan environment = %v", environments)
+			}
+			if len(environments) > 1 && environments[1]["GIT_CONFIG_GLOBAL"] != "" {
+				t.Fatalf("current-tree scan environment = %v", environments[1])
+			}
+		})
+	}
 }

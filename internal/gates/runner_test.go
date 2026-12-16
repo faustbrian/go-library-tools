@@ -84,8 +84,8 @@ func TestLocalRunsBoundedPullRequestContract(t *testing.T) {
 		"git -C <repository-root> bundle create - --all",
 		"git init --quiet -- <gitleaks-history>",
 		"git -C <gitleaks-history> fetch --quiet --force --no-recurse-submodules <gitleaks-history-bundle> +refs/*:refs/golib-source/*",
-		"go run github.com/zricethezav/gitleaks/v8@v8.30.1 git . --config <generated-gitleaks-config> --log-opts=--all --ignore-gitleaks-allow --gitleaks-ignore-path <gitleaks-history-ignore> --no-banner --redact --exit-code=42 --report-format=template --report-path=- --report-template <generated-gitleaks-metadata-template>",
-		"go run github.com/zricethezav/gitleaks/v8@v8.30.1 dir . --config <generated-gitleaks-config> --ignore-gitleaks-allow --gitleaks-ignore-path <gitleaks-current-ignore> --no-banner --redact --exit-code=42 --report-format=template --report-path=- --report-template <generated-gitleaks-metadata-template>",
+		"go run github.com/zricethezav/gitleaks/v8@v8.30.1 git . --config <generated-gitleaks-config> --log-opts=--all --ignore-gitleaks-allow --gitleaks-ignore-path <gitleaks-ignore-root> --no-banner --redact --exit-code=42 --report-format=template --report-path=- --report-template <generated-gitleaks-metadata-template>",
+		"go run github.com/zricethezav/gitleaks/v8@v8.30.1 dir . --config <generated-gitleaks-config> --ignore-gitleaks-allow --gitleaks-ignore-path <gitleaks-ignore-root> --no-banner --redact --exit-code=42 --report-format=template --report-path=- --report-template <generated-gitleaks-metadata-template>",
 		"go run golang.org/x/vuln/cmd/govulncheck@v1.6.0 ./...",
 		"go list -json=Dir ./...",
 		"go build -mod=mod -o <gosec> github.com/securego/gosec/v2/cmd/gosec",
@@ -544,8 +544,8 @@ func TestCheckRunsSecurityTools(t *testing.T) {
 		"git -C <repository-root> bundle create - --all",
 		"git init --quiet -- <gitleaks-history>",
 		"git -C <gitleaks-history> fetch --quiet --force --no-recurse-submodules <gitleaks-history-bundle> +refs/*:refs/golib-source/*",
-		"go run github.com/zricethezav/gitleaks/v8@v8.30.1 git . --config <generated-gitleaks-config> --log-opts=--all --ignore-gitleaks-allow --gitleaks-ignore-path <gitleaks-history-ignore> --no-banner --redact --exit-code=42 --report-format=template --report-path=- --report-template <generated-gitleaks-metadata-template>",
-		"go run github.com/zricethezav/gitleaks/v8@v8.30.1 dir . --config <generated-gitleaks-config> --ignore-gitleaks-allow --gitleaks-ignore-path <gitleaks-current-ignore> --no-banner --redact --exit-code=42 --report-format=template --report-path=- --report-template <generated-gitleaks-metadata-template>",
+		"go run github.com/zricethezav/gitleaks/v8@v8.30.1 git . --config <generated-gitleaks-config> --log-opts=--all --ignore-gitleaks-allow --gitleaks-ignore-path <gitleaks-ignore-root> --no-banner --redact --exit-code=42 --report-format=template --report-path=- --report-template <generated-gitleaks-metadata-template>",
+		"go run github.com/zricethezav/gitleaks/v8@v8.30.1 dir . --config <generated-gitleaks-config> --ignore-gitleaks-allow --gitleaks-ignore-path <gitleaks-ignore-root> --no-banner --redact --exit-code=42 --report-format=template --report-path=- --report-template <generated-gitleaks-metadata-template>",
 		"go run golang.org/x/vuln/cmd/govulncheck@v1.6.0 ./...",
 		"go list -json=Dir ./...",
 		"go build -mod=mod -o <gosec> github.com/securego/gosec/v2/cmd/gosec",
@@ -1086,10 +1086,8 @@ func (executor *recordingExecutor) Run(_ context.Context, command gates.Command)
 				arguments[index] = "<gitleaks-history>"
 			case "current":
 				arguments[index] = "<gitleaks-tree>"
-			case "history-ignore":
-				arguments[index] = "<gitleaks-history-ignore>"
-			case "current-ignore":
-				arguments[index] = "<gitleaks-current-ignore>"
+			case "ignore":
+				arguments[index] = "<gitleaks-ignore-root>"
 			}
 			if argument != "--config" || index+1 >= len(arguments) {
 				continue

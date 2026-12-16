@@ -27,6 +27,8 @@ func TestExecuteRepositorySecretsRejectsMalformedArguments(t *testing.T) {
 		{name: "empty base", args: []string{"secrets", "check", "--base-sha", ""}},
 		{name: "extra base argument", args: []string{"secrets", "check", "--base-sha", strings.Repeat("a", 40), "extra"}},
 		{name: "wrong subcommand and extra argument", args: []string{"secrets", "invalid", "extra"}},
+		{name: "fingerprints with extra argument", args: []string{"secrets", "check", "--print-fingerprints", "extra"}},
+		{name: "fingerprints with base", args: []string{"secrets", "check", "--print-fingerprints", "--base-sha", strings.Repeat("a", 40)}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := internalFixture(t)
@@ -125,4 +127,42 @@ func (executor *secretsOnlyExecutor) Run(ctx context.Context, command gates.Comm
 		return errors.New("scanner failed")
 	}
 	return nil
+}
+
+func TestExecuteSecretFingerprintsRefusesContinuousIntegration(t *testing.T) {
+	for _, environment := range []struct{ name, value string }{
+		{"CI", "true"}, {"CI", "1"}, {"GITHUB_ACTIONS", "true"},
+	} {
+		t.Run(environment.name+"="+environment.value, func(t *testing.T) {
+			t.Setenv("CI", "")
+			t.Setenv("GITHUB_ACTIONS", "")
+			t.Setenv(environment.name, environment.value)
+			root := internalFixture(t)
+			factoryCalled := false
+			factory := func(string, io.Writer, io.Writer) (gates.Executor, func() error, error) {
+				factoryCalled = true
+				return nil, nil, errors.New("unexpected executor creation")
+			}
+			var stdout, stderr bytes.Buffer
+			code := executeContext(t.Context(), []string{"secrets", "check", "--print-fingerprints"}, root, &stdout, &stderr, factory)
+			if code != 1 || !strings.Contains(stderr.String(), "local-only") || stdout.Len() != 0 || factoryCalled {
+				t.Fatalf("CI fingerprint result = %d, stdout=%q, stderr=%q, executor=%t", code, stdout.String(), stderr.String(), factoryCalled)
+			}
+		})
+	}
+	t.Run("local", func(t *testing.T) {
+		t.Setenv("CI", "false")
+		t.Setenv("GITHUB_ACTIONS", "")
+		root := internalFixture(t)
+		factoryCalled := false
+		factory := func(string, io.Writer, io.Writer) (gates.Executor, func() error, error) {
+			factoryCalled = true
+			return nil, nil, errors.New("executor reached")
+		}
+		var stdout, stderr bytes.Buffer
+		code := executeContext(t.Context(), []string{"secrets", "check", "--print-fingerprints"}, root, &stdout, &stderr, factory)
+		if code != 1 || !factoryCalled || !strings.Contains(stderr.String(), "executor reached") {
+			t.Fatalf("local fingerprint result = %d, stderr=%q, executor=%t", code, stderr.String(), factoryCalled)
+		}
+	})
 }
