@@ -4,6 +4,63 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- Remove all but two of the repository-specific exceptions from the
+  central secrets policy, which now holds only the `generic-api-key`
+  scope, the CI tooling checkout exclusion and the historical apidiff
+  tool-version identities. Two of those identities remain as kept
+  repository-specific historical exceptions: the Password
+  `tools/versions.env` value and the go-library-tools
+  `internal/gates/api.go` and rehearsal paths. Repositories carry their
+  other reviewed false positives as exact fingerprints in a root
+  `.gitleaksignore`; a repository that relied on a removed central
+  exception fails the secrets gate until it adds those entries. The
+  pinned-scanner tests for the removed exceptions are deleted; the general
+  end-to-end cases of the deleted policy-source history test (a credential
+  only on a non-HEAD branch, an untracked credential, the exact redacted
+  location and unchanged refs) move to the shared secrets owner test. See
+  [Security](docs/security.md).
+
+## 2.13.0 - 2026-12-16
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.13.0 tag and release.
+
+### Changed
+
+- Pin glippy v1.15.0 for the lint floor. `nil-flow` reports less after a
+  positive length check and on a failed decode's error path, and more for
+  struct fields, decode wrappers and copies of values `json.Unmarshal` may
+  leave nil, so a module's baseline can gain or lose entries; regenerate it
+  with `golib lint baseline`. See [Verification](docs/verification.md#lint-floor).
+
+- List go-identity in the consumer inventory, so the `update-consumers`
+  rollout upgrades it with the other active consumers.
+
+- The glippy lint floor adds five context and lifecycle rules at `warn`:
+  `context/no-background` reports `context.Background`, `context.TODO` and
+  `context.WithoutCancel`; `context/no-stored-context` reports struct fields
+  that hold a context; `lifecycle/no-process-control` reports the builtin
+  `panic`, `os.Exit` and the `log.Fatal` variants; `http/no-default-client`
+  reports `http.DefaultClient` and `http.DefaultTransport` (the
+  `http.Get`-style helpers stay with `call-without-context`); and
+  `http/client-timeout` reports `http.Client` values built without a
+  positive `Timeout`. The floor has no entrypoint exemption, so `main` and
+  `cmd` packages are checked too. It keeps glippy's default `fail-on`, so
+  these findings fail like the other floor rules: a module that pins this
+  release must regenerate its baseline with `golib lint baseline`, which
+  takes in the existing findings, and new findings of these rules then fail
+  `golib check`. Approve each deliberate site in place, including a
+  documented `Must...` panic, with `//glippy:ignore <rule> -- <reason>` and
+  regenerate the baseline in the same change. See
+  [Verification](docs/verification.md#lint-floor).
+
+## 2.12.0 - 2026-12-16
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.12.0 tag and release.
+
 ### Added
 
 - Accept a repository-root `.gitleaksignore` in security-enabled checks
@@ -25,21 +82,6 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
-- Remove all but two of the repository-specific exceptions from the
-  central secrets policy, which now holds only the `generic-api-key`
-  scope, the CI tooling checkout exclusion and the historical apidiff
-  tool-version identities. Two of those identities remain as kept
-  repository-specific historical exceptions: the Password
-  `tools/versions.env` value and the go-library-tools
-  `internal/gates/api.go` and rehearsal paths. Repositories carry their
-  other reviewed false positives as exact fingerprints in a root
-  `.gitleaksignore`; a repository that relied on a removed central
-  exception fails the secrets gate until it adds those entries. The
-  pinned-scanner tests for the removed exceptions are deleted; the general
-  end-to-end cases of the deleted policy-source history test (a credential
-  only on a non-HEAD branch, an untracked credential, the exact redacted
-  location and unchanged refs) move to the shared secrets owner test. See
-  [Security](docs/security.md).
 - Build the pinned gitleaks scanner once with the caller's environment and
   run it isolated from the caller's Git setup: inherited `GIT_*` variables
   are dropped, `HOME` and `XDG_CONFIG_HOME` point at an empty directory,

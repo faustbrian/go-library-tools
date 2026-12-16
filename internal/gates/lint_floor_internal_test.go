@@ -51,6 +51,19 @@ func TestLintFloorPolicyKeepsEveryFormerFloorCheck(t *testing.T) {
 	}
 }
 
+// The context and lifecycle rules stay at "warn" so they report without a
+// fail-on change that would weaken every other warn-level floor rule.
+func TestLintFloorPolicyCarriesTheContextAndLifecycleRules(t *testing.T) {
+	for _, rule := range []string{
+		"context/no-background", "context/no-stored-context", "lifecycle/no-process-control",
+		"http/no-default-client", "http/client-timeout",
+	} {
+		if setting := `"` + rule + `" = "warn"`; !strings.Contains(lintFloorPolicy, setting) {
+			t.Errorf("floor policy lacks %q", setting)
+		}
+	}
+}
+
 func TestLintFloorBuildsPinnedGlippyAndRunsItWithTheEmbeddedPolicy(t *testing.T) {
 	root, task := t.TempDir(), t.TempDir()
 	writeBaseline(t, root)
@@ -279,5 +292,77 @@ func TestLintFloorBaselineIntegration(t *testing.T) {
 	}
 	if after, err := os.ReadFile(filepath.Join(root, lintBaselineFile)); err != nil || !bytes.Equal(after, committed) {
 		t.Fatalf("baseline after a refused generation = %q, error = %v; want it unchanged", after, err)
+	}
+}
+
+func TestLintFloorWarnRuleIntegration(t *testing.T) {
+	if os.Getenv("GOLIB_LINT_FLOOR_REPOSITORY_INTEGRATION") != "1" {
+		t.Skip("opt-in real lint floor fixture")
+	}
+	const header = "// Package probe exercises the warn-level floor rules.\npackage probe\n\nimport \"context\"\n"
+	const root1 = "\n// Root starts from a root context.\nfunc Root() context.Context { return context.Background() }\n"
+	const approved = "\n// Root starts from a root context.\nfunc Root() context.Context {\n\t//glippy:ignore context/no-background -- probe: an approved lifecycle root\n\treturn context.Background()\n}\n"
+	const root2 = "\n// Other starts from another root context.\nfunc Other() context.Context { return context.Background() }\n"
+	root := t.TempDir()
+	writeProbe := func(source string) {
+		t.Helper()
+		for file, content := range map[string]string{"go.mod": "module example.com/probe\n\ngo 1.27.0\n", "probe.go": header + source} {
+			if err := os.WriteFile(filepath.Join(root, file), []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	var analysis bytes.Buffer
+	executor, cleanup, err := NewProcessExecutor(root, &analysis, &analysis)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := cleanup(); err != nil {
+			t.Error(err)
+		}
+	})
+	module := inventory.Module{Directory: ".", ModulePath: "example.com/probe", Gates: map[string]bool{"lint": true}}
+	runner := Runner{Root: root, Executor: executor, Catalog: inventory.Inventory{Modules: []inventory.Module{module}}}
+	floor := func() error {
+		analysis.Reset()
+		return runner.lintFloors(t.Context(), &bytes.Buffer{}, []inventory.Module{module})
+	}
+	baseline := func() {
+		t.Helper()
+		if err := runner.LintBaselines(t.Context(), []string{"."}); err != nil {
+			t.Fatalf("LintBaselines() error = %v\n%s", err, analysis.String())
+		}
+	}
+	// An existing warn-level finding is absorbed by the baseline.
+	writeProbe(root1)
+	baseline()
+	if err := floor(); err != nil {
+		t.Fatalf("baselined warn finding did not pass: %v\n%s", err, analysis.String())
+	}
+	// A new warn-level finding fails under the floor's default fail-on.
+	writeProbe(root1 + root2)
+	if err := floor(); !errors.Is(err, errLintFloorFindings) || !strings.Contains(analysis.String(), "context/no-background") {
+		t.Fatalf("new warn finding did not fail: %v\n%s", err, analysis.String())
+	}
+	// Approving the baselined site leaves its entry stale until regenerated,
+	// and the reasoned ignore then owns the finding instead of being unused.
+	writeProbe(approved)
+	if err := floor(); !errors.Is(err, errLintFloorFindings) || !strings.Contains(analysis.String(), "stale") {
+		t.Fatalf("approved site did not fail as stale: %v\n%s", err, analysis.String())
+	}
+	baseline()
+	if err := floor(); err != nil {
+		t.Fatalf("approved site with a regenerated baseline did not pass: %v\n%s", err, analysis.String())
+	}
+	regenerated, err := os.ReadFile(filepath.Join(root, lintBaselineFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(regenerated, []byte("context/no-background")) {
+		t.Fatalf("regenerated baseline still lists the approved finding; the ignore should own it:\n%s", regenerated)
+	}
+	if strings.Contains(analysis.String(), "unused") {
+		t.Fatalf("reasoned ignore for a warn rule reported as unused\n%s", analysis.String())
 	}
 }
