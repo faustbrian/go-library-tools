@@ -35,6 +35,9 @@ Tools' own CI applies the same documentation/runtime distinction on both PRs
 and main pushes. Prose, license and notice changes use `make metadata-ci` with
 `GOLIB_BASE_SHA` set to the immutable comparison commit: repository/security
 structure, local documentation and changed-content secrets still fail closed.
+Pull requests and main pushes scan secrets only in the base-to-head commits
+and changed paths; a pull request without an immutable base fails. Full-history
+secret scans run in scheduled, manual and release dry-run checks.
 Only regular, non-executable prose is metadata; executable or symlinked Markdown,
 unknown legal-document suffixes and names such as `LICENSE.go` require runtime
 checks in both the Tools and reusable workflows.
