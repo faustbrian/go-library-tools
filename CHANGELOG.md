@@ -15,6 +15,13 @@ All notable changes to this project are documented in this file.
   secret scans run in scheduled, manual and release dry-run checks. See
   [Security](docs/security.md).
 
+## 2.9.0 - 2026-12-16
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.9.0 tag and release.
+
+### Changed
+
 - Run glippy as the lint floor in place of golangci-lint, NilAway and
   standalone Staticcheck. `golib check` builds a pinned glippy and runs it in
   every lint-enabled module with one canonical embedded configuration that
