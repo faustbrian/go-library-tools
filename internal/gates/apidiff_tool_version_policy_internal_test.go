@@ -6,9 +6,11 @@ import (
 	"testing"
 )
 
-// Pinned apidiff pseudo-versions are a fleet-wide public tool identity, so the
-// central policy keeps them: the exact Password tools/versions.env assignment
-// and version-shaped secrets in the rehearsal Makefiles and the gate source.
+// Pinned apidiff pseudo-versions are a public tool identity. The central policy
+// keeps the shared APIDIFF_VERSION assignment forms fleet-wide, plus two kept
+// repository-specific historical exceptions: the exact Password
+// tools/versions.env value, and version-shaped values at the go-library-tools
+// gate source and rehearsal Makefile paths.
 // Version literals are split so this test source is not a scanner fixture.
 func TestHistoricalToolVersionPinnedScanner(t *testing.T) {
 	if os.Getenv("GOLIB_GITLEAKS_INTEGRATION") != "1" {

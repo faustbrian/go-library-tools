@@ -163,19 +163,19 @@ Owned Gosec execution clears `GOSEC_AI_PROVIDER`, `GOSEC_AI_API_KEY` and
 `GOSEC_AI_BASE_URL` in its child environment so inherited optional AI settings
 cannot activate a client or source autofix. Other child environment inputs,
 other scanners and the caller's environment remain unchanged.
-The reviewed scanner policy lives in `internal/gates/policy/secrets.toml`
-and is embedded in the verifier. It holds only fleet-wide rules: the
-`generic-api-key` scope below, the exclusion of the immutable CI tooling
-checkout (`.golib-tooling/`), which is verified separately, and the
-historical apidiff tool-version identities. Two of those identities are
-repository-specific and remain the only kept historical exceptions: the exact
-Password `tools/versions.env` value, and the go-library-tools
-`internal/gates/api.go` and rehearsal `verification/package.mk` paths. Every
-other repository-specific exception lives in that repository's own
-`.gitleaksignore` as described above, so clearing a false positive needs no
-Tools change or release. The asset itself is scanned,
-including an adjacent-credential regression, rather than relying on the
-inherited exclusion for filenames containing `gitleaks.toml`. Installed
+The reviewed scanner policy lives in `internal/gates/policy/secrets.toml` and
+is embedded in the verifier. It holds the fleet-wide rules plus two kept
+historical exceptions. The fleet-wide rules are the `generic-api-key` scope
+below, the exclusion of the immutable CI tooling checkout (`.golib-tooling/`),
+which is verified separately, and the shared historical apidiff tool-version
+identities. The two kept exceptions are also apidiff tool-version identities,
+but repository-specific: the exact Password `tools/versions.env` value, and the
+go-library-tools `internal/gates/api.go` and rehearsal
+`verification/package.mk` paths. Every other repository-specific exception
+lives in that repository's own `.gitleaksignore` as described above, so
+clearing a false positive needs no Tools change or release. The asset itself is
+scanned, including an adjacent-credential regression, rather than relying on
+the inherited exclusion for filenames containing `gitleaks.toml`. Installed
 verifiers still carry compiled policy: rule updates require a qualified Tools
 binary release, not a consumer override or automatic fleet migration.
 The `generic-api-key` detector does not run on Markdown files (`*.md` at any
@@ -208,8 +208,9 @@ the authorization and OpenAPI rehearsal `verification/package.mk` files and
 shared `APIDIFF_VERSION` assignment forms stay central because every golib
 repository's history carries the same public tool identity; the Password value
 and the go-library-tools source and rehearsal paths are repository-specific
-and are the remaining kept historical exceptions. Owner: library maintainer; review when historical tool identity
-or pinned scanner line-framing semantics changes.
+and are the remaining kept historical exceptions. Owner: library maintainer;
+review when historical tool identity or pinned scanner line-framing semantics
+changes.
 Gosec receives explicit directories from `go list -json=Dir ./...` with
 `GOWORK=off`, not the scanner's recursive filesystem pattern or a production
 package manifest. This includes newly added and test-support packages selected
