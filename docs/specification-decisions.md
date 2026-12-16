@@ -233,10 +233,10 @@ Every Markdown decision entry must contain every exact value from its typed
 decision record plus the authoritative source URL. This keeps the human
 register and machine record in agreement instead of accepting field-name
 keywords. Every current decision identifier must also have a durable human-facing
-changelog record, describing or linking the affected decision. Duplicating its
-canonical SHA-256 in prose is optional; existing digest-bearing entries remain
-valid, and future edits do not need new central secret-scanner exceptions merely
-to repeat a public digest. Historical changelog identifiers must remain in the
+changelog record, describing or linking the affected decision. New changelog
+records name the identifier only and do not repeat its canonical SHA-256: the
+digest belongs to `decision-history.json`, and nothing reads it from the
+changelog. Existing digest-bearing entries remain valid history. Historical changelog identifiers must remain in the
 current register as superseded entries, preventing silent
 erasure. A changed typed record still requires its current digest in the strict
 `decision-history.json` ledger, which contains every retained identifier and every

@@ -6,6 +6,7 @@
 package upgrade
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,7 +19,12 @@ import (
 	"github.com/faustbrian/go-library-tools/v2/internal/repositoryfile"
 )
 
-const maximumUpgradeFileSize = 1 << 20
+const (
+	maximumUpgradeFileSize = 1 << 20
+	// maximumManifestSize bounds the module manifest, which lists every module
+	// with its packages and is far larger than the pinned files.
+	maximumManifestSize = 32 << 20
+)
 
 var (
 	versionPattern = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
@@ -28,6 +34,7 @@ var (
 	configDigest   = regexp.MustCompile(`(?m)^(tool_checksums_sha256:[ \t]*)([0-9a-f]{64})[ \t]*$`)
 	workflowUse    = regexp.MustCompile(`(?m)^([ \t]*uses:[ \t]*faustbrian/go-library-tools/\.github/workflows/library-ci\.yml@)([0-9a-f]{40})(?:[ \t]+#[^\r\n]*)?[ \t]*$`)
 	workflowInput  = regexp.MustCompile(`(?m)^([ \t]*tooling_sha:[ \t]*)([0-9a-f]{40})[ \t]*$`)
+	lintGateOff    = regexp.MustCompile(`("lint"[ \t]*:[ \t]*)false\b`)
 )
 
 // Request identifies one immutable tooling release.
@@ -269,6 +276,39 @@ func atomicWriteWithFiles(root, relative string, content []byte, files atomicFil
 		return err
 	}
 	return nil
+}
+
+// EnableLint switches on the lint gate of every module in the repository's
+// module manifest, editing only those values so the manifest keeps its
+// layout. It reports whether the manifest changed. Every module must already
+// state a lint gate; one without it is refused rather than guessed at.
+func EnableLint(root, manifest string) (bool, error) {
+	content, err := repositoryfile.Read(root, manifest, maximumManifestSize)
+	if err != nil {
+		return false, fmt.Errorf("read %s: %w", manifest, err)
+	}
+	updated := lintGateOff.ReplaceAll(content, []byte("${1}true"))
+	var decoded struct {
+		Modules []struct {
+			Directory string          `json:"directory"`
+			Gates     map[string]bool `json:"gates"`
+		} `json:"modules"`
+	}
+	if err := json.Unmarshal(updated, &decoded); err != nil {
+		return false, fmt.Errorf("decode %s: %w", manifest, err)
+	}
+	for _, module := range decoded.Modules {
+		if enabled, stated := module.Gates["lint"]; !stated || !enabled {
+			return false, fmt.Errorf("%s: module %q does not state a lint gate", manifest, module.Directory)
+		}
+	}
+	if slices.Equal(content, updated) {
+		return false, nil
+	}
+	if err := atomicWrite(root, manifest, updated); err != nil {
+		return false, fmt.Errorf("write %s: %w", manifest, err)
+	}
+	return true, nil
 }
 
 // Human renders a concise deterministic result.

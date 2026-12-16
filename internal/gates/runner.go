@@ -58,14 +58,12 @@ rules:
 )
 
 const (
-	golangCILintVersion = "v2.14.0"
-	staticcheckVersion  = "v0.8.1"
-	govulncheckVersion  = "v1.6.0"
-	gosecVersion        = "v2.29.0"
-	goAnalysisVersion   = "v1.0.0"
-	gitleaksVersion     = "v8.30.1"
-	goLicensesVersion   = "v2.0.1"
-	cycloneDXVersion    = "v1.12.0"
+	govulncheckVersion = "v1.6.0"
+	gosecVersion       = "v2.29.0"
+	goAnalysisVersion  = "v1.0.0"
+	gitleaksVersion    = "v8.30.1"
+	goLicensesVersion  = "v2.0.1"
+	cycloneDXVersion   = "v1.12.0"
 )
 
 // Unclassified commands may execute repository code. Only explicit native Go
@@ -494,17 +492,6 @@ func (runner Runner) checkModule(ctx context.Context, output io.Writer, module i
 			return err
 		}
 	}
-	if module.Gates["lint"] {
-		if err := runner.goTool(ctx, output, module.Directory, "lint", directory,
-			"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@"+golangCILintVersion,
-			"run", "--allow-parallel-runners", "--timeout=10m", "./..."); err != nil {
-			return err
-		}
-		if err := runner.goTool(ctx, output, module.Directory, "staticcheck", directory,
-			"honnef.co/go/tools/cmd/staticcheck@"+staticcheckVersion, "./..."); err != nil {
-			return err
-		}
-	}
 	if operation, exists := runner.operation(module.Directory, "fuzz"); exists {
 		if err := announce(output, module.Directory, "fuzz", func() error {
 			return runner.runOperation(ctx, directory, module, operation)
@@ -573,17 +560,6 @@ func (runner Runner) checkModuleLocal(ctx context.Context, output io.Writer, mod
 	}
 	if err := runner.runLocalTests(ctx, output, module); err != nil {
 		return err
-	}
-	if module.Gates["lint"] {
-		if err := runner.goTool(ctx, output, module.Directory, "lint", directory,
-			"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@"+golangCILintVersion,
-			"run", "--allow-parallel-runners", "--timeout=10m", "./..."); err != nil {
-			return err
-		}
-		if err := runner.goTool(ctx, output, module.Directory, "staticcheck", directory,
-			"honnef.co/go/tools/cmd/staticcheck@"+staticcheckVersion, "./..."); err != nil {
-			return err
-		}
 	}
 	if module.Gates["documentation"] {
 		if err := announce(output, module.Directory, "docs-local", func() error {
@@ -995,9 +971,6 @@ func validateNativeSecurityDirective(arguments string) error {
 }
 
 func (runner Runner) goTool(ctx context.Context, output io.Writer, module, gate, directory, tool string, args ...string) error {
-	if tool == "honnef.co/go/tools/cmd/staticcheck@"+staticcheckVersion {
-		return runner.staticcheck(ctx, output, module, gate, directory, args...)
-	}
 	arguments := append([]string{"run", tool}, args...)
 	return runner.command(ctx, output, module, gate, directory, arguments...)
 }

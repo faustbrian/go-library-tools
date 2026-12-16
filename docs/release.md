@@ -164,7 +164,8 @@ public-consumer result remains an unverified release boundary. See
 Consumer upgrades use `golib upgrade plan` before `golib upgrade apply`. The
 command rejects incomplete, duplicated, mutable, or mismatched pins and changes
 only `.golib.yaml` and the thin CI caller. It restores the configuration if the
-workflow replacement fails. Machine-readable output supports reviewable
+workflow replacement fails. `apply` then switches on every module's `lint` gate
+and writes each module's lint baseline. Machine-readable output supports reviewable
 per-repository pull requests and bounded cohorts without coupling normal CI to
 a live sibling-repository inventory.
 

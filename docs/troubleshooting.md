@@ -15,4 +15,5 @@ Confirm the pinned image is available, the runtime supports dynamic loopback
 ports, and no task-owned resource remains.
 
 Missing tools and required fixtures are failures, not skips. No analyzer is
-advisory: NilAway findings fail the [lint floor](verification.md#lint-floor).
+advisory: findings beyond the committed baseline fail the
+[lint floor](verification.md#lint-floor).

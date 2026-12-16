@@ -40,11 +40,9 @@ func TestCheckRunsStandardGatesInDeterministicOrder(t *testing.T) {
 		"go vet ./...",
 		"go test ./... -count=1 -timeout=20m",
 		"go test -race ./... -count=1 -timeout=20m",
-		"go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run --allow-parallel-runners --timeout=10m ./...",
-		"go build -mod=mod -o <staticcheck> honnef.co/go/tools/cmd/staticcheck",
-		"<staticcheck> ./...",
-		"go build -mod=mod -o <golangci-lint-floor> .",
-		"<golangci-lint-floor> run --config <generated-lint-floor-config> --allow-parallel-runners --timeout=10m ./...",
+		"go mod download",
+		"go build -mod=mod -o <glippy> github.com/faustbrian/glippy/cmd/glippy",
+		"<glippy> lint --config=<generated-lint-floor-config> --reporter=text --color=never ./...",
 	}
 	if !reflect.DeepEqual(executor.commands, want) {
 		t.Fatalf("commands = %#v, want %#v", executor.commands, want)
@@ -99,16 +97,14 @@ func TestLocalRunsBoundedPullRequestContract(t *testing.T) {
 		"go mod tidy -diff",
 		"go vet ./...",
 		"go test ./... -count=1 -timeout=20m",
-		"go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run --allow-parallel-runners --timeout=10m ./...",
-		"go build -mod=mod -o <staticcheck> honnef.co/go/tools/cmd/staticcheck",
-		"<staticcheck> ./...",
-		"go build -mod=mod -o <golangci-lint-floor> .",
-		"<golangci-lint-floor> run --config <generated-lint-floor-config> --allow-parallel-runners --timeout=10m ./...",
+		"go mod download",
+		"go build -mod=mod -o <glippy> github.com/faustbrian/glippy/cmd/glippy",
+		"<glippy> lint --config=<generated-lint-floor-config> --reporter=text --color=never ./...",
 	}
 	if !reflect.DeepEqual(executor.commands, want) {
 		t.Fatalf("commands = %#v, want %#v", executor.commands, want)
 	}
-	for _, gate := range []string{"format-check", "tidy-check", "safety", "vet", "test", "lint", "staticcheck", "lint-floor", "docs-local"} {
+	for _, gate := range []string{"format-check", "tidy-check", "safety", "vet", "test", "lint-floor", "docs-local"} {
 		if !strings.Contains(output.String(), "[.] "+gate+"\n") {
 			t.Errorf("output does not include gate %q: %s", gate, output.String())
 		}
@@ -703,8 +699,8 @@ func TestLintFloorFindingsBlockCheckAndLocal(t *testing.T) {
 			if !strings.Contains(output.String(), "[.] lint-floor\n[.] lint-floor findings\n") || strings.Contains(output.String(), "advisory") {
 				t.Fatalf("output = %q", output.String())
 			}
-			if !strings.Contains(executor.lintFloorConfig, `include-pkgs: "example.com/target"`) {
-				t.Fatalf("floor configuration was not scoped to the module: %s", executor.lintFloorConfig)
+			if !strings.Contains(executor.lintFloorConfig, `nil-flow = "error"`) || !strings.Contains(executor.lintFloorConfig, `path = ".glippy-baseline.json"`) {
+				t.Fatalf("floor configuration is not the canonical policy: %s", executor.lintFloorConfig)
 			}
 		})
 	}
@@ -726,7 +722,7 @@ func TestLintFloorRunsAfterEveryModuleAndReportsEachResult(t *testing.T) {
 	}
 	log := output.String()
 	floor := strings.Index(log, "[.] lint-floor\n")
-	if floor < 0 || floor < strings.LastIndex(log, "[nested] staticcheck\n") {
+	if floor < 0 || floor < strings.LastIndex(log, "[nested] vet\n") {
 		t.Fatalf("floor did not run after every module's other gates:\n%s", log)
 	}
 	if !strings.Contains(log, "[.] lint-floor findings\n") || !strings.Contains(log, "[nested] lint-floor\n[nested] lint-floor passed\n") || strings.Contains(log, "[nested] lint-floor findings") {
@@ -734,7 +730,7 @@ func TestLintFloorRunsAfterEveryModuleAndReportsEachResult(t *testing.T) {
 	}
 	builds := 0
 	for _, command := range executor.commands {
-		if strings.HasPrefix(command, "go build -mod=mod -o <golangci-lint-floor>") {
+		if strings.HasPrefix(command, "go build -mod=mod -o <glippy>") {
 			builds++
 		}
 	}
@@ -744,7 +740,7 @@ func TestLintFloorRunsAfterEveryModuleAndReportsEachResult(t *testing.T) {
 }
 
 func TestLintFloorToolFailuresStopThePassWithoutReportingFindings(t *testing.T) {
-	for name, code := range map[string]int{"plugin failure": 3, "timeout": 4, "no go files": 5, "configuration rejected": 7} {
+	for name, code := range map[string]int{"type errors": 2, "invalid configuration": 3, "internal failure": 6, "interrupted": 130} {
 		t.Run(name, func(t *testing.T) {
 			root := fixture(t)
 			write(t, filepath.Join(root, "nested", "go.mod"), "module example.com/nested\n\ngo 1.27.0\n")
@@ -775,7 +771,7 @@ func TestLintFloorFollowsLintGate(t *testing.T) {
 		t.Fatalf("Check() error = %v", err)
 	}
 	for _, command := range executor.commands {
-		if strings.Contains(command, "golangci-lint") {
+		if strings.Contains(command, "glippy") {
 			t.Fatalf("disabled lint gate ran %q", command)
 		}
 	}
@@ -787,7 +783,7 @@ type floorFailingExecutor struct {
 	recordingExecutor
 	// failDirectory limits findings to one module; empty fails every module.
 	failDirectory string
-	// code is the floor exit status; zero means golangci-lint's issues status 1.
+	// code is the floor exit status; zero means glippy's findings status 1.
 	code int
 }
 
@@ -809,7 +805,7 @@ func (executor *floorFailingExecutor) Run(ctx context.Context, command gates.Com
 	if err := executor.recordingExecutor.Run(ctx, command); err != nil {
 		return err
 	}
-	if filepath.Base(command.Name) == "golangci-lint-floor" && (executor.failDirectory == "" || command.Dir == executor.failDirectory) {
+	if filepath.Base(command.Name) == "glippy" && (executor.failDirectory == "" || command.Dir == executor.failDirectory) {
 		return floorExit{error: errors.New("nil flow"), code: executor.exitCode()}
 	}
 	return nil
@@ -821,9 +817,10 @@ func TestCheckStopsAtAnalyzerAndSecurityFailures(t *testing.T) {
 		gates     map[string]bool
 		failureAt int
 	}{
-		{"lint", map[string]bool{"lint": true}, 3},
-		{"staticcheck build", map[string]bool{"lint": true}, 4},
-		{"staticcheck analysis", map[string]bool{"lint": true}, 5},
+		{"vet", map[string]bool{"lint": true}, 2},
+		{"lint-floor download", map[string]bool{"lint": true}, 3},
+		{"lint-floor build", map[string]bool{"lint": true}, 4},
+		{"lint-floor analysis", map[string]bool{"lint": true}, 5},
 		{"vulnerability", map[string]bool{"security": true}, 7},
 		{"package discovery", map[string]bool{"security": true}, 8},
 		{"gosec build", map[string]bool{"security": true}, 9},
@@ -1041,20 +1038,21 @@ func (executor *recordingExecutor) Run(_ context.Context, command gates.Command)
 	arguments := slices.Clone(command.Args)
 	name := command.Name
 	switch filepath.Base(name) {
-	case "staticcheck", "gosec", "golib-analysis", "golangci-lint-floor":
+	case "gosec", "golib-analysis", "glippy":
 		name = "<" + filepath.Base(name) + ">"
 	}
-	if name == "<golangci-lint-floor>" {
+	if name == "<glippy>" {
 		for index, argument := range arguments {
-			if argument != "--config" || index+1 >= len(arguments) {
+			path, found := strings.CutPrefix(argument, "--config=")
+			if !found {
 				continue
 			}
-			content, err := os.ReadFile(arguments[index+1])
+			content, err := os.ReadFile(path)
 			if err != nil {
 				return err
 			}
 			executor.lintFloorConfig = string(content)
-			arguments[index+1] = "<generated-lint-floor-config>"
+			arguments[index] = "--config=<generated-lint-floor-config>"
 		}
 	}
 	if name == "go" && len(arguments) == 5 && arguments[0] == "build" {
@@ -1181,6 +1179,8 @@ func fixture(t *testing.T) string {
 	}
 	write(t, filepath.Join(root, "nested", "go.mod"), "module example/nested\n\ngo 1.27.0\n")
 	write(t, filepath.Join(root, "nested", "example.go"), "package nested\n\nfunc Value() int { return 1 }\n")
+	write(t, filepath.Join(root, ".glippy-baseline.json"), "{}\n")
+	write(t, filepath.Join(root, "nested", ".glippy-baseline.json"), "{}\n")
 	return root
 }
 

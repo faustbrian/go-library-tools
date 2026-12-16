@@ -34,7 +34,8 @@ immutable identities that define one tooling release:
 Dispatch the workflow with a JSON cohort of one to ten active repository names.
 `dry_run` defaults to `true`; this validates the inventory and prints the exact
 planned changes without creating branches or pull requests. Apply mode updates
-only `.golib.yaml` and `.github/workflows/ci.yml`, validates the result, and
+only `.golib.yaml`, `.github/workflows/ci.yml`, the module manifest's `lint`
+gates and each module's `.glippy-baseline.json`, validates the result, and
 opens one pull request per changed repository. It never force-pushes or mutates
 an existing rollout branch.
 

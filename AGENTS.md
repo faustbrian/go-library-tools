@@ -62,10 +62,10 @@ priority system/developer instructions remain controlling.
   provided. `make check`/`make ci` MUST NOT be assumed cheap or made universal
   full qualification. Local/CI executions of the same selected gate preserve
   its scripts/thresholds. Missing prerequisites fail only an applicable gate.
-  Mandatory failures stay fatal. NilAway blocks as part of the lint floor for
-  modules whose `.golib.yaml` `tool_version` pins a golib release containing
-  it, and in any source (dev) build of golib; a module adopts the floor by
-  moving that pin.
+  Mandatory failures stay fatal. The glippy lint floor blocks findings beyond
+  each module's committed baseline for modules whose `.golib.yaml`
+  `tool_version` pins a golib release containing it, and in any source (dev)
+  build of golib; a module adopts the floor with `golib upgrade apply`.
 - One independent complete-final-diff review is the default for meaningful
   Tier C/D work; more reviews require a distinct named high-risk domain. Fix
   material findings, rerun affected checks and review the changed final diff,

@@ -95,23 +95,21 @@ Release-decision checks hide copied tooling again so standalone validation sees
 the final repository shape; current representative tags then exercise the same
 tag-collision decision as the copied release contract without rerunning gates.
 
-Shared lint execution pins `golangci-lint` `v2.14.0`. Its updated importer
-reads Go 1.27.2 export data that `v2.13.1` cannot decode, while retaining the
-complete configured lint policy. Staticcheck `v0.8.1`, Gosec `v2.29.0`, and
-owned security analysis `v1.0.0` retain their released analyzer source while
-sharing a task-owned tool-build boundary with `golang.org/x/tools v0.50.0`.
-Analysis still uses the selected application module and its configuration;
-tool-build flags and dependencies never alter application manifests. Build
-diagnostics are bounded and private. Gosec finding and loading classifications
-require a completed typed exit status and a validated bounded report, not
-Go-wrapper stderr text. Empty Go-selected source fails before scanner execution.
-Build and analysis failures remain mandatory.
+Gosec `v2.29.0` and owned security analysis `v1.0.0` retain their released
+analyzer source while sharing a task-owned tool-build boundary with
+`golang.org/x/tools v0.50.0`. Analysis still uses the selected application
+module and its configuration; tool-build flags and dependencies never alter
+application manifests. Build diagnostics are bounded and private. Gosec
+finding and loading classifications require a completed typed exit status and
+a validated bounded report, not Go-wrapper stderr text. Empty Go-selected
+source fails before scanner execution. Build and analysis failures remain
+mandatory.
 
 The shared run also executes the [lint floor](verification.md#lint-floor),
 which copied legacy tooling never had. `golib check` runs the floor for every
 lint-enabled module only after every other gate of every selected module
 passed. Every floor run ends with one `[module] lint-floor passed`, `findings`
-or `failed` line; only golangci-lint's issues exit status 1 is findings, and
+or `failed` line; only glippy's findings exit status 1 is findings, and
 any other floor failure is `failed` and stops the pass. A source build of golib
 skips the tool-version pin check and always runs the current floor, so the
 pinned pre-floor representative revisions can report findings.

@@ -7,6 +7,8 @@
     "docs/ecosystem/catalog-engineering.md"
   ],
   "words": [
+    "glippy",
+    "cgo",
     "amd64",
     "apidiff",
     "Actionlint",

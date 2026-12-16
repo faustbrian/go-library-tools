@@ -2282,7 +2282,8 @@ func TestConsumerUpgradeWorkflowIsBoundedAndReviewable(t *testing.T) {
 		"max-parallel: 5",
 		"if: inputs.dry_run == false",
 		"GOLIB_ROLLOUT_TOKEN",
-		"git add .golib.yaml .github/workflows/ci.yml",
+		".github/workflows/ci.yml|.golib.yaml|.glippy-baseline.json|*/.glippy-baseline.json) ;;",
+		"xargs -d '\\n' git add -- <\"${RUNNER_TEMP}/changed-paths\"",
 		"git ls-files --others --exclude-standard",
 		"gh pr create",
 	} {
