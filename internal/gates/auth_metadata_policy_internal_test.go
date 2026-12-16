@@ -47,6 +47,11 @@ func authenticationPublicMetadataLines() []struct{ path, line string } {
 
 func TestAuthenticationMetadataPolicyRequiresExactTuple(t *testing.T) {
 	for index, fixture := range authenticationPublicMetadataLines() {
+		if fixture.path == "CHANGELOG.md" {
+			// Decision digest records are covered by the structural changelog
+			// rule; TestDecisionDigestRecordsPassWithoutPerDigestEntries owns them.
+			continue
+		}
 		t.Run(strings.Join([]string{fixture.path, string(rune('A' + index))}, "/"), func(t *testing.T) {
 			for _, test := range []struct {
 				name, path, rule, line string

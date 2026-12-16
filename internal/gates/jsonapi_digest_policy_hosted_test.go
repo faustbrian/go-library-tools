@@ -59,9 +59,10 @@ func TestJSONAPIDecisionDigestPolicyHosted(t *testing.T) {
 		wantFindings bool
 	}{
 		{"exact public records", "CHANGELOG.md", strings.Join(lines, "\n") + "\n", false},
-		{"changed digest", "CHANGELOG.md", "- " + records[0].id + " sha256:" + changedDigest + "\n", true},
-		{"changed decision", "CHANGELOG.md", "- JSONAPI-DEC-999 sha256:" + digest + "\n", true},
-		{"different path", "docs/CHANGELOG.md", lines[0] + "\n", true},
+		{"changed digest", "CHANGELOG.md", "- " + records[0].id + " sha256:" + changedDigest + "\n", false},
+		{"changed decision", "CHANGELOG.md", "- JSONAPI-DEC-999 sha256:" + digest + "\n", false},
+		{"module changelog", "docs/CHANGELOG.md", lines[0] + "\n", false},
+		{"different path", "docs/decisions.md", lines[0] + "\n", true},
 		{"additional text", "CHANGELOG.md", lines[0] + " api_key=" + changedDigest + "\n", true},
 		{"credential assignment", "CHANGELOG.md", "api_key = \"" + digest + "\"\n", true},
 	} {
