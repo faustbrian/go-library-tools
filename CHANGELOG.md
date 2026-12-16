@@ -22,6 +22,11 @@ All notable changes to this project are documented in this file.
   location and unchanged refs) move to the shared secrets owner test. See
   [Security](docs/security.md).
 
+## 2.14.0 - 2026-12-16
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.14.0 tag and release.
+
 ### Fixed
 
 - Bound fuzz smoke package compilation only by the unchanged five-minute
