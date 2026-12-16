@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 2.11.0 - 2026-12-16
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.11.0 tag and release.
+
 ### Changed
 
 - Shard library-ci's `Quality / selected modules` job. It now runs one
