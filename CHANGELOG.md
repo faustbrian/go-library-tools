@@ -12,7 +12,11 @@ All notable changes to this project are documented in this file.
   eight or fewer modules keeps the single job and its
   `evidence-selected-modules` artifact; larger selections name each job and
   artifact by shard. Required still fails when any shard fails, is cancelled
-  or is missing, and the release rehearsal runs once, in the first shard. See
+  or is missing, and the release rehearsal runs once, in the first shard. The
+  local-test budget and the fuzz smoke candidate and target limits now apply
+  per shard. On metadata-only changes the skipped quality check shows the
+  unexpanded name `${{ matrix.shard.name }}`, so branch protection should
+  keep requiring only `Required`. See
   [Workflows](docs/workflows.md#consumer-workflows).
 
 ## 2.10.0 - 2026-12-16

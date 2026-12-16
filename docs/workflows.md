@@ -143,7 +143,10 @@ executor session within the shard. A selection of eight or fewer modules keeps
 a single `Quality / selected modules` job; larger selections name each job
 `Quality / selected modules <n> of <total>`. Shards do not cancel each other
 on failure, and Required accepts the quality result only when every shard
-succeeds, so a failed, cancelled or missing shard fails it. These new capabilities require adopting
+succeeds, so a failed, cancelled or missing shard fails it. When a
+metadata-only change skips quality, GitHub skips the job before it expands
+the matrix, so the skipped check shows the unexpanded name
+`${{ matrix.shard.name }}`; Required still accepts only that skip. These new capabilities require adopting
 a qualified capable release or reviewed source bootstrap; older workflow pins
 are unchanged. Committed-change inventory is a CI scope selector, not proof of
 uncommitted or untracked local work; contributors should select modules explicitly
@@ -151,7 +154,9 @@ or use `--all` for that work. Metadata-only documentation checks remain separate
 Owners with concurrency, lifecycle or integration risks add focused typed
 `local-test` operations to that same selected-module session. These retain named
 regressions and optional race builds without enabling old stress campaigns;
-their combined declared deadlines are capped at three minutes. See
+their combined declared deadlines are capped at three minutes per invocation.
+In the reusable workflow that cap, like the fuzz smoke candidate and target
+limits, applies to each module shard rather than to the whole selection. See
 [configuration](configuration.md) for admission and zero-match failure behavior.
 Ordinary runtime quality has a 30-minute job ceiling, including setup; only an
 explicitly selected release rehearsal retains the six-hour ceiling. Exhausting a
@@ -300,8 +305,8 @@ Older tooling without the applicable command fails closed;
 adopt the workflow and supporting tooling together.
 Exactly paired reusable-workflow and tooling-pin changes use metadata assurance
 in both installation modes, on pull requests and corresponding main pushes.
-Runtime-selected ordinary jobs pass the affected module matrix to one
-`golib check --local` invocation; bootstrapping does not select a campaign.
+Runtime-selected ordinary jobs pass each shard of the affected module matrix
+to one `golib check --local` invocation; bootstrapping does not select a campaign.
 Schedules and manual runs retain their applicable
 runtime route; release rehearsals remain explicitly dispatched. Every
 source-mode job removes the exact owned installation and ancillary caches in an
