@@ -320,9 +320,9 @@ func TestChangedSecretsLocalRejectsNonAncestorWithSecurityDisabled(t *testing.T)
 	}
 }
 
-// Pull-request scans cover only base..HEAD history plus changed paths, while
-// the full-history scan used by pushes, schedules and releases keeps failing on
-// an old finding that is no longer in the current tree.
+// Changed scans cover only base..HEAD history plus changed paths, while the
+// full-history scan used by scheduled and release checks keeps failing on an
+// old finding that is no longer in the current tree.
 func TestPullRequestAndFullHistorySecretScopesPinnedScanner(t *testing.T) {
 	if os.Getenv("GOLIB_GITLEAKS_INTEGRATION") != "1" {
 		t.Skip("opt-in pinned scanner integration")

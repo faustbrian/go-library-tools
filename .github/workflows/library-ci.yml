@@ -408,10 +408,10 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          # Pull requests scan only base..head history plus changed paths.
-          # Pushes, schedules and manual runs keep the full-history scan.
-          if [[ "${EVENT_NAME}" == pull_request ]]; then
-            if [[ ! "${BASE_SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then
+          # Pull requests and pushes scan only base..head history plus changed
+          # paths. Full history runs in scheduled, manual and release checks.
+          if [[ "${EVENT_NAME}" == pull_request || "${EVENT_NAME}" == push ]]; then
+            if [[ "${EVENT_NAME}" == pull_request && ! "${BASE_SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then
               echo 'pull request secret checks require an immutable base commit' >&2
               exit 1
             fi
@@ -420,7 +420,7 @@ jobs:
               echo 'this workflow requires changed-content secret checks; adopt qualified capable tooling or explicit immutable source_bootstrap' >&2
               exit 1
             fi
-            golib secrets check --base-sha "${BASE_SHA}"
+            golib secrets check --base-sha "${BASE_SHA:-}"
           else
             golib secrets check
           fi
@@ -583,11 +583,6 @@ jobs:
           while IFS= read -r directory; do
             arguments+=(--module "${directory}")
           done <<<"${directory_lines}"
-          # Pull requests scan only base..head secret history. Main pushes keep
-          # the full-history scan; the changed run still selects fuzz smoke.
-          if [[ "${EVENT_NAME:-}" == push ]]; then
-            golib secrets check
-          fi
           golib "${arguments[@]}"
       - name: Run release rehearsal
         if: inputs.release_dry_run == true

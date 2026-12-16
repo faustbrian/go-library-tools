@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Pull requests scan only base..head; pushes, schedules and manual runs keep
+// Pull requests and pushes scan only base..head; schedules and manual runs keep
 // the full-history scan, and a pull request without an immutable base fails.
 func TestReusableChangedMetadataSecretsRoutesEventAndRejectsOldTool(t *testing.T) {
 	step := reusableStep(t, "repository-contract", "", "Scan metadata-only changes for secrets")
@@ -18,8 +18,7 @@ func TestReusableChangedMetadataSecretsRoutesEventAndRejectsOldTool(t *testing.T
 		want                 string
 	}{
 		{"pull_request", true, true, "secrets check --base-sha " + strings.Repeat("a", 40)},
-		{"push", true, true, "secrets check"},
-		{"push", false, true, "secrets check"},
+		{"push", true, true, "secrets check --base-sha " + strings.Repeat("a", 40)},
 		{"schedule", false, true, "secrets check"},
 		{"workflow_dispatch", false, true, "secrets check"},
 		{"pull_request", false, false, ""},

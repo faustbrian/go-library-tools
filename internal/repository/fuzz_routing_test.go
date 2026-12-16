@@ -59,12 +59,7 @@ fi
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := "check --local --base-sha " + base + " --module .\n"
-			if scenario.event == "push" {
-				// Main pushes keep full-history coverage before the changed run.
-				want = "secrets check\n" + want
-			}
-			if string(data) != want {
+			if string(data) != "check --local --base-sha "+base+" --module .\n" {
 				t.Fatalf("changed quality invocation = %q", data)
 			}
 		})
