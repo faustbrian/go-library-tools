@@ -21,7 +21,7 @@ import (
 var lintFloorPolicy string
 
 const (
-	glippyVersion = "v1.13.1"
+	glippyVersion = "v1.14.0"
 	// lintBaselineFile is each module's shrink-only glippy baseline, relative to
 	// the module directory. The embedded policy names the same path.
 	lintBaselineFile = ".glippy-baseline.json"
@@ -111,9 +111,11 @@ func (runner Runner) lintFloor(ctx context.Context, output io.Writer, selected i
 
 // LintBaselines writes each selected lint-enabled module's glippy baseline from
 // its current findings under the canonical floor, then runs the floor against
-// it. A fresh baseline makes the floor pass and drops entries for findings
-// that were fixed. glippy writes a baseline even when some packages did not
-// load, so the floor run is what proves the baseline covers the whole module.
+// it. A fresh baseline drops entries for findings that were fixed. glippy
+// refuses to write a baseline when a package does not load or type-check, but
+// a baseline never covers suppression problems, such as a directive without a
+// reason or an unused one, so the floor run is what proves the module passes
+// with the fresh baseline.
 func (runner Runner) LintBaselines(ctx context.Context, selection []string) (result error) {
 	modules, err := runner.selectModules(selection)
 	if err != nil {
