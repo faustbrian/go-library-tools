@@ -187,8 +187,8 @@ func TestLintBaselinesGenerateEachLintEnabledModuleWithOneBuild(t *testing.T) {
 	}
 }
 
-// glippy writes a baseline even when packages did not load, so a fresh
-// baseline the floor then rejects must fail instead of being committed.
+// A baseline never covers suppression problems, so a fresh baseline the floor
+// then rejects must fail instead of being reported as written.
 func TestLintBaselinesRejectABaselineTheFloorDoesNotPass(t *testing.T) {
 	executor := workspaceExecutor{directory: t.TempDir(), run: func(_ context.Context, command Command) error {
 		if slices.Contains(command.Args, "--reporter=text") {
