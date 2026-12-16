@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -216,7 +217,11 @@ func (executor *processExecutor) commandEnvironment(command Command) []string {
 			protected["GOCACHE"] = command.runtimeBuildCache
 		}
 	}
-	return mergeEnvironment(os.Environ(), executor.environment, command.Env, protected)
+	current := os.Environ()
+	if command.isolatedGit {
+		current = slices.DeleteFunc(slices.Clone(current), func(entry string) bool { return strings.HasPrefix(entry, "GIT_") })
+	}
+	return mergeEnvironment(current, executor.environment, command.Env, protected)
 }
 
 func (executor *processExecutor) TemporaryDirectory() string { return executor.task }

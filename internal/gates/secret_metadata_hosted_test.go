@@ -44,14 +44,19 @@ func TestSecretScannerMetadataHosted(t *testing.T) {
 			workspace := t.TempDir()
 			failure := errors.New("process failure")
 			runner := Runner{Executor: workspaceExecutor{directory: workspace, run: func(_ context.Context, command Command) error {
+				if isGitleaksBuild(command) {
+					return nil
+				}
 				for _, chunk := range test.chunks {
 					_, _ = io.WriteString(command.Stdout, chunk)
 				}
-				status := test.status
-				if status == "" {
-					status = "exit status 42\n"
+				// Only the typed exit status classifies findings; scanner text,
+				// including a marker line, never does.
+				code := 42
+				if test.status != "" {
+					code = 1
 				}
-				_, _ = io.WriteString(command.Stderr, "private-payload\n"+status)
+				_, _ = io.WriteString(command.Stderr, "private-payload\nexit status 42\n"+test.status)
 				if test.cancel {
 					cancel()
 				}
@@ -63,7 +68,7 @@ func TestSecretScannerMetadataHosted(t *testing.T) {
 					output.limit = output.written
 					_, _ = io.WriteString(output, "x")
 				}
-				return failure
+				return exitStatusError{code: code, cause: failure}
 			}}}
 			err := runner.securityTool(ctx, io.Discard, ".", "secrets-history", ".", "github.com/zricethezav/gitleaks/v8@"+gitleaksVersion, "git", ".")
 			if !errors.Is(err, failure) {

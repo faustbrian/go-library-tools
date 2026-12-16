@@ -14,7 +14,17 @@ copy unrelated current files.
 `golib secrets check` scans repository history and the current tree using the
 same bounded sources, pinned scanner and sanitized reporting as the standard
 security gate, without compiling modules or running runtime assurance. Scan
-failures, unsupported inputs and repository-owned ignore files fail closed.
+failures and unsupported inputs fail closed. A repository-root
+`.gitleaksignore` is accepted only when every entry is an exact gitleaks
+fingerprint; any other ignore file fails closed (see
+[Security](security.md)).
+
+`golib secrets check --print-fingerprints` runs the same full scan locally and
+prints the exact fingerprint of every finding that remains after the current
+ignore entries, one per line and never match or secret text, ready to review
+and add to `.gitleaksignore`. Findings whose fingerprints cannot be entries
+are only counted in a closing `#` comment. It refuses to run in CI and cannot
+be combined with `--base-sha`.
 
 `golib security validate --directory <path>` validates the v1 risk register,
 scanner results, residual-risk references, and per-module release verdicts.

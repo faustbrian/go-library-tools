@@ -17,6 +17,7 @@ import (
 	"go/token"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -84,6 +85,10 @@ type Command struct {
 	// boundedScanner is only set by owned scanner/source/test command callers.
 	// It does not claim containment of arbitrary repository code.
 	boundedScanner bool
+	// isolatedGit drops every inherited GIT_* variable before Env applies, so
+	// an owned scanner cannot read the caller's repository, attribute source or
+	// command-scope Git configuration.
+	isolatedGit bool
 	// Name is the executable name/path; secrets must not be supplied as arguments.
 	Name string
 	// Args is a borrowed explicit argv slice, without shell interpolation.
@@ -106,19 +111,13 @@ type Command struct {
 
 const maximumSecurityProcessOutput = 4 << 20
 
-var errRepositoryGitleaksIgnore = errors.New("security-policy: repository-owned .gitleaksignore is not permitted for security-enabled checks")
-
 type boundedProcessOutput struct {
 	mutex    sync.Mutex
 	limit    int
 	written  int
 	overflow bool
 	onLimit  func()
-	// Only a fixed owned terminal line may be recognized; stream text is never retained.
-	terminalLine       string
-	terminalLineOffset int
-	terminalLineMatch  bool
-	metadata           *secretMetadata
+	metadata *secretMetadata
 }
 
 func (output *boundedProcessOutput) Write(value []byte) (int, error) {
@@ -138,21 +137,6 @@ func (output *boundedProcessOutput) Write(value []byte) (int, error) {
 	if output.metadata != nil {
 		output.metadata.write(value)
 	}
-	if output.terminalLine != "" {
-		for _, character := range value {
-			if character == '\n' {
-				output.terminalLineMatch = output.terminalLineOffset == len(output.terminalLine)
-				output.terminalLineOffset = 0
-				continue
-			}
-			output.terminalLineMatch = false
-			if output.terminalLineOffset >= 0 && output.terminalLineOffset < len(output.terminalLine) && character == output.terminalLine[output.terminalLineOffset] {
-				output.terminalLineOffset++
-			} else {
-				output.terminalLineOffset = -1
-			}
-		}
-	}
 	output.mutex.Unlock()
 	return len(value), nil
 }
@@ -171,12 +155,6 @@ func (output *boundedProcessOutput) didOverflow() bool {
 	output.mutex.Lock()
 	defer output.mutex.Unlock()
 	return output.overflow
-}
-
-func (output *boundedProcessOutput) matchedTerminalLine() bool {
-	output.mutex.Lock()
-	defer output.mutex.Unlock()
-	return !output.overflow && output.terminalLineMatch
 }
 
 func (output *boundedProcessOutput) findingMetadata() string {
@@ -628,7 +606,7 @@ func (runner Runner) preflightSecurityPolicies(ctx context.Context, output io.Wr
 		return module.Gates["security"]
 	})
 	if securityEnabled {
-		if err := rejectRepositoryGitleaksIgnore(runner.Root); err != nil {
+		if _, err := loadRepositoryGitleaksIgnore(runner.Root); err != nil {
 			return err
 		}
 	}
@@ -734,7 +712,38 @@ func (runner *Runner) scanSelectedSecurity(ctx context.Context, output io.Writer
 	return nil
 }
 
-func (runner Runner) runRepositorySecrets(ctx context.Context, output io.Writer, attribution string) error {
+func (runner Runner) runRepositorySecrets(ctx context.Context, output io.Writer, attribution string) (result error) {
+	cleanupTools := runner.ownCompilerTools()
+	defer func() { result = errors.Join(result, cleanupTools()) }()
+	return runner.withGitleaksScans(ctx, func(stage, directory string, environment map[string]string, args []string) error {
+		return runner.securityToolEnvironment(ctx, output, attribution, stage, directory, gitleaksTool, environment, args...)
+	})
+}
+
+// ownCompilerTools lets one standalone secret scan build its scanner once for
+// both scans. A selected security pass already owns the binaries and keeps
+// them; the returned cleanup removes only binaries this call owns.
+func (runner *Runner) ownCompilerTools() func() error {
+	if runner.compilerToolBinaries != nil {
+		return func() error { return nil }
+	}
+	binaries := make(map[compilerTool]string)
+	runner.compilerToolBinaries = binaries
+	return func() error {
+		var result error
+		for _, binary := range binaries {
+			if err := os.RemoveAll(filepath.Dir(binary)); err != nil {
+				result = errors.Join(result, fmt.Errorf("compiler tool cleanup: %w", err))
+			}
+		}
+		return result
+	}
+}
+
+// withGitleaksScans owns the generated configuration, the validated repository
+// ignore entries and the bounded source snapshots for one secret scan, and
+// runs the history scan before the current-tree scan.
+func (runner Runner) withGitleaksScans(ctx context.Context, scan func(stage, directory string, environment map[string]string, args []string) error) error {
 	if runner.secretChanges != nil {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, changedSecretBudget)
@@ -744,27 +753,30 @@ func (runner Runner) runRepositorySecrets(ctx context.Context, output io.Writer,
 	if err != nil {
 		return err
 	}
-	if err := rejectRepositoryGitleaksIgnore(runner.Root); err != nil {
+	ignore, err := loadRepositoryGitleaksIgnore(runner.Root)
+	if err != nil {
 		return errors.Join(err, cleanupSecrets())
 	}
 	sources, cleanupSources, err := runner.createGitleaksSources(ctx)
 	if err != nil {
 		return errors.Join(err, cleanupSecrets())
 	}
-	logOptions := "--all"
-	if runner.secretChanges != nil {
-		logOptions = "--full-history --diff-merges=first-parent --no-renames --no-ext-diff --no-textconv " + runner.secretChanges.base + ".." + runner.secretChanges.head
-	}
-	if err := runner.securityTool(ctx, output, attribution, "secrets-history", sources.history,
-		"github.com/zricethezav/gitleaks/v8@"+gitleaksVersion,
-		"git", ".", "--config", configPath, "--log-opts="+logOptions, "--ignore-gitleaks-allow",
-		"--gitleaks-ignore-path", sources.ignoreRoot, "--no-banner", "--redact"); err != nil {
+	if err := writeGitleaksIgnore(sources.ignoreRoot, ignore); err != nil {
 		return errors.Join(err, cleanupSources(), cleanupSecrets())
 	}
-	if err := runner.securityTool(ctx, output, attribution, "secrets-current-tree", sources.current,
-		"github.com/zricethezav/gitleaks/v8@"+gitleaksVersion,
+	logOptions := "--all " + gitleaksLogFormatOptions
+	if runner.secretChanges != nil {
+		logOptions = "--full-history --diff-merges=first-parent --no-renames " + gitleaksLogFormatOptions + " " + runner.secretChanges.base + ".." + runner.secretChanges.head
+	}
+	environment := gitleaksScannerEnvironment(sources.template, sources.home)
+	if err := scan("secrets-history", sources.history, environment, []string{
+		"git", ".", "--config", configPath, "--log-opts=" + logOptions, "--ignore-gitleaks-allow",
+		"--gitleaks-ignore-path", sources.ignoreRoot, "--no-banner", "--redact"}); err != nil {
+		return errors.Join(err, cleanupSources(), cleanupSecrets())
+	}
+	if err := scan("secrets-current-tree", sources.current, environment, []string{
 		"dir", ".", "--config", configPath, "--ignore-gitleaks-allow",
-		"--gitleaks-ignore-path", sources.ignoreRoot, "--no-banner", "--redact"); err != nil {
+		"--gitleaks-ignore-path", sources.ignoreRoot, "--no-banner", "--redact"}); err != nil {
 		return errors.Join(err, cleanupSources(), cleanupSecrets())
 	}
 	if err := cleanupSources(); err != nil {
@@ -776,18 +788,40 @@ func (runner Runner) runRepositorySecrets(ctx context.Context, output io.Writer,
 	return nil
 }
 
-func rejectRepositoryGitleaksIgnore(root string) error {
-	info, err := os.Lstat(filepath.Join(root, ".gitleaksignore"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+// gitleaksLogFormatOptions pin the history patch format gitleaks parses. The
+// scanner already runs without caller Git configuration (see
+// gitleaksScannerEnvironment); the options remain as defence in depth.
+const gitleaksLogFormatOptions = "--root --pretty=medium --date=default --no-decorate --no-show-signature --no-abbrev-commit --no-color --src-prefix=a/ --dst-prefix=b/ --no-relative --no-ext-diff --no-textconv --inter-hunk-context=0 --submodule=short"
+
+// gitleaksScannerEnvironment isolates the built scanner from the caller's Git
+// configuration and attributes: personal, XDG-default and system config and
+// attributes, command-scope config, GIT_DIFF_OPTS and init templates can
+// otherwise hide history patches or change their format. HOME and
+// XDG_CONFIG_HOME point at an empty task-owned directory; the scanner command
+// also drops every inherited GIT_* variable (isolatedGit). The snapshot
+// repository is created from the same empty template, so it carries no copied
+// config or attributes.
+func gitleaksScannerEnvironment(template, home string) map[string]string {
+	environment := gitleaksSnapshotEnvironment(home)
+	environment["GIT_ATTR_NOSYSTEM"] = "1"
+	environment["GIT_DIFF_OPTS"] = ""
+	environment["GIT_TEMPLATE_DIR"] = template
+	return environment
+}
+
+// gitleaksSnapshotEnvironment is the configuration isolation the history
+// snapshot's own init, fetch and object checks also use, so caller settings
+// such as url.insteadOf or fetch options cannot change the snapshot. The
+// bundle that reads the caller's repository keeps the caller's environment.
+func gitleaksSnapshotEnvironment(home string) map[string]string {
+	return map[string]string{
+		"HOME":                  home,
+		"XDG_CONFIG_HOME":       home,
+		"GIT_CONFIG_GLOBAL":     os.DevNull,
+		"GIT_CONFIG_NOSYSTEM":   "1",
+		"GIT_CONFIG_COUNT":      "0",
+		"GIT_CONFIG_PARAMETERS": "",
 	}
-	if err != nil {
-		return errors.New("inspect repository-owned .gitleaksignore")
-	}
-	if info.IsDir() {
-		return nil
-	}
-	return errRepositoryGitleaksIgnore
 }
 
 func checkSecuritySuppressions(root string) error {
@@ -975,8 +1009,14 @@ func (runner Runner) goTool(ctx context.Context, output io.Writer, module, gate,
 	return runner.command(ctx, output, module, gate, directory, arguments...)
 }
 
-func (runner Runner) securityTool(ctx context.Context, output io.Writer, module, gate, directory, tool string, args ...string) (result error) {
-	gitleaks := tool == "github.com/zricethezav/gitleaks/v8@"+gitleaksVersion
+func (runner Runner) securityTool(ctx context.Context, output io.Writer, module, gate, directory, tool string, args ...string) error {
+	return runner.securityToolEnvironment(ctx, output, module, gate, directory, tool, nil, args...)
+}
+
+// securityToolEnvironment adds environment to the scanner process only, never
+// to a compiler-tool build.
+func (runner Runner) securityToolEnvironment(ctx context.Context, output io.Writer, module, gate, directory, tool string, extra map[string]string, args ...string) (result error) {
+	gitleaks := tool == gitleaksTool
 	gosec := tool == "github.com/securego/gosec/v2/cmd/gosec@"+gosecVersion
 	govulncheck := tool == "golang.org/x/vuln/cmd/govulncheck@"+govulncheckVersion
 	if gosec {
@@ -1005,17 +1045,17 @@ func (runner Runner) securityTool(ctx context.Context, output io.Writer, module,
 				defer func() { clear(report.data.Bytes()); report.data.Reset() }()
 			}
 			if gitleaks {
+				// Gitleaks reserves exit status 42 here for completed findings; its
+				// setup and scanning errors still use status 1. Only the built
+				// scanner's typed exit status classifies findings, never its text.
 				stdout.metadata = &secretMetadata{}
-				// Go run reports the child status as its final stderr line while itself
-				// returning status 1. Gitleaks reserves 42 here for completed findings;
-				// its setup and scanning errors still use status 1.
-				stderr.terminalLine = "exit status 42"
 			}
 			name, scannerArguments := "go", arguments
 			if binary != "" {
 				name, scannerArguments = binary, args
 			}
 			environment := map[string]string{"GOWORK": "off"}
+			maps.Copy(environment, extra)
 			if gosec {
 				// The owned source scanner is read-only, not an AI autofix client.
 				environment["GOSEC_AI_PROVIDER"] = ""
@@ -1024,7 +1064,7 @@ func (runner Runner) securityTool(ctx context.Context, output io.Writer, module,
 			}
 			err := runner.Executor.Run(ctx, Command{
 				cacheClass: verifierCache,
-				Name:       name, Args: scannerArguments, Dir: directory, Env: environment, boundedScanner: true,
+				Name:       name, Args: scannerArguments, Dir: directory, Env: environment, boundedScanner: true, isolatedGit: gitleaks,
 				Stdout: stdoutWriter, Stderr: stderr,
 			})
 			var overflow error
@@ -1033,7 +1073,9 @@ func (runner Runner) securityTool(ctx context.Context, output io.Writer, module,
 			}
 			if err != nil || overflow != nil {
 				var classification error
-				if err != nil && overflow == nil && ctx.Err() == nil && gitleaks && stderr.matchedTerminalLine() {
+				var gitleaksStatus interface{ ExitCode() int }
+				gitleaksFindings := errors.As(err, &gitleaksStatus) && gitleaksStatus.ExitCode() == 42
+				if err != nil && overflow == nil && ctx.Err() == nil && gitleaks && gitleaksFindings {
 					classification = errors.New("secret-findings" + stdout.findingMetadata())
 				}
 				if err != nil && overflow == nil && ctx.Err() == nil && gosec {

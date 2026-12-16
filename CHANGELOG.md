@@ -4,6 +4,44 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Added
+
+- Accept a repository-root `.gitleaksignore` in security-enabled checks
+  when every entry is an exact gitleaks fingerprint. A
+  `<path>:<rule-id>:<line>` entry suppresses any finding of that rule at
+  that path and line, whatever its content, in every commit and the
+  current tree, so it survives squash merges; a
+  `<commit>:<path>:<rule-id>:<line>` entry is bound to one commit's
+  history finding. A repository can then clear a reviewed false positive
+  without a Tools change or release. Symlinks, oversized files, wildcards,
+  path-only or rule-only lines and any other content still fail the gate,
+  with a diagnostic that names only the line number. The entries apply in
+  full and changed-range runs, and inline `gitleaks:allow` stays ignored.
+  See [Security](docs/security.md).
+- Add `golib secrets check --print-fingerprints`, which prints the exact
+  fingerprint of every remaining secret finding for a `.gitleaksignore`
+  entry, never match or secret text. Fingerprints that cannot be entries
+  are only counted. It refuses to run in CI.
+
+### Changed
+
+- Build the pinned gitleaks scanner once with the caller's environment and
+  run it isolated from the caller's Git setup: inherited `GIT_*` variables
+  are dropped, `HOME` and `XDG_CONFIG_HOME` point at an empty directory,
+  and personal, system and command-scope configuration, system and XDG
+  default attributes, `GIT_DIFF_OPTS` and init templates are disabled. The
+  history snapshot is created from an empty template, and its own init,
+  fetch and object checks run with the same configuration isolation; the
+  history inventory and bundle that read the caller's repository keep the
+  caller's Git environment and report an untrusted-ownership refusal with
+  a fixed message. A local scan therefore ignores personal and system Git
+  configuration, attributes, templates and command-scope configuration
+  that could drop findings, the root commit or commit attribution, while
+  the scanner's module download keeps the caller's proxy and certificate
+  configuration. Only the scanner's typed exit status 42 classifies
+  findings. Explicit log options for the patch format remain as defence in
+  depth.
+
 ## 2.11.0 - 2026-12-16
 
 Recorded as a prepared release candidate on this date; public availability

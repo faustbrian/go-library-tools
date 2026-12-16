@@ -83,12 +83,81 @@ for security-enabled modules, by release dry-runs, the full `golib check`
 gate, and scheduled or manual runs. A pull-request run with a missing or
 malformed base fails before scanning, and an unknown or non-ancestor base
 fails instead of narrowing the scan. Only the full
-gate adds SBOM generator validation. Repository-owned `.gitleaksignore` files
-are rejected before execution,
-and inline `gitleaks:allow` directives are ignored by both scans. Source-level
-native gosec suppressions must name exact rules and include a reason, while
-`nolint:gosec` explanations must appear on the same comment line. A consumer
-cannot silently widen the shared policy. glippy's `nil-flow` rule runs as a
+gate adds SBOM generator validation. Inline `gitleaks:allow` directives are
+ignored by both scans. Source-level native gosec suppressions must name exact
+rules and include a reason, while `nolint:gosec` explanations must appear on
+the same comment line.
+
+A repository owns its own secret-scan false positives through a repository-root
+`.gitleaksignore`. Its trust boundary is that repository's own review of the
+file, and the shared policy and rules stay unchanged. The file must be a
+regular file (not a symlink) of at most 1 MiB and 10,000 entries. Apart from
+blank lines and lines starting with `#`, every line must be an exact gitleaks
+v8 fingerprint. Paths must be clean, relative, slash-separated, printable,
+must not start with `#` and must be free of glob characters; wildcards, path-only or rule-only lines, duplicates, surrounding
+whitespace and any other content fail the gate before scanning, with a
+diagnostic that names only the line number. Both scans read the same validated
+entries with gitleaks' own matching:
+
+- `<path>:<rule-id>:<line>` suppresses any present or future finding of that
+  rule at that path and line, whatever its content, in every commit and in the
+  current tree. Because it does not name a commit, it still matches after a
+  squash merge rewrites the commit that introduced the finding; reviewers
+  should treat it as covering that location, not one value.
+- `<40-hex commit>:<path>:<rule-id>:<line>` is bound to one commit and
+  suppresses only that commit's history finding. Because gitleaks compares
+  fingerprints as text and checks `<file>:<rule-id>:<line>` first, it also
+  matches a file literally named `<commit>:<path>` at that rule and line in
+  every commit of history and in the current tree.
+
+The validated entries are written to a task-owned ignore file; the scanner
+never reads the repository's file directly. The same entries apply to
+changed-range scans. A directory named `.gitleaksignore` is not an ignore file
+and suppresses nothing.
+
+Gate output names a finding only by hashed path and rule, its line and commit.
+To write an entry, run `golib secrets check --print-fingerprints` locally. It
+runs the same snapshots, generated policy and current ignore entries as
+`golib secrets check` and prints one fingerprint per line for every finding
+that remains, never match or secret text. Scanner output is quoted and
+decoded, so a newline in a path cannot forge an entry, and every printed line
+is validated in the accepted format. A finding whose fingerprint cannot be an
+entry, such as a path containing `:`, a path starting with `#` or containing
+a non-printing character, a SHA-256 commit, or a fingerprint whose shape does
+not match its scan (a commit for a history finding, none for a current-tree
+finding), is skipped and only counted in a closing `#` comment. It refuses to run in CI: when `CI` or
+`GITHUB_ACTIONS` is set to anything but empty, `false` or `0`, or when
+`JENKINS_URL`, `TF_BUILD`, `TEAMCITY_VERSION` or `CODEBUILD_BUILD_ID` is
+non-empty, so fingerprints do not enter shared logs.
+
+The pinned gitleaks scanner is built once per scan with the caller's
+environment, so its module download keeps the caller's proxy, certificate and
+URL rewrite configuration. The built scanner then runs, in both scan modes, in
+the gate and in this mode, isolated from the caller's Git setup: every
+inherited `GIT_*` variable (such as `GIT_DIR`, `GIT_ATTR_SOURCE` or
+command-scope `GIT_CONFIG_*` entries) is dropped; `HOME` and
+`XDG_CONFIG_HOME` point at an empty task-owned directory; personal and system
+configuration are disabled (`GIT_CONFIG_GLOBAL=/dev/null`,
+`GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_COUNT=0`, empty `GIT_CONFIG_PARAMETERS`);
+system attributes are disabled (`GIT_ATTR_NOSYSTEM=1`); `GIT_DIFF_OPTS` is
+empty; and `GIT_TEMPLATE_DIR` is an empty task-owned directory. The history
+snapshot is created from that same empty template, so it carries no copied
+config or attributes, and its own init, fetch and object checks run with the
+same configuration isolation (dropped `GIT_*` variables, empty `HOME` and
+`XDG_CONFIG_HOME`, no personal, system or command-scope configuration), so
+settings such as `url.insteadOf` cannot change the snapshot either. Only the
+bundle that reads the caller's repository keeps the caller's Git environment,
+so its `safe.directory`, credential helpers and partial-clone transport still
+apply. The history inventory and the bundle run with `LC_ALL=C`; when Git
+refuses either because it does not trust the repository's ownership, the gate
+reports "repository ownership not trusted by git" without echoing Git's
+message or paths. A local scan therefore ignores personal and system Git
+configuration, attributes (including the XDG default
+`~/.config/git/attributes`), templates and command-scope configuration, such
+as log formats, `log.showRoot`, `core.bigFileThreshold` or an attributes file
+marking paths `-diff`. Only the scanner's typed exit status 42 classifies
+findings. The history scan also keeps explicit log options for its patch
+format as defence in depth. glippy's `nil-flow` rule runs as a
 blocking part of the [lint floor](verification.md#lint-floor).
 Owned Gosec execution clears `GOSEC_AI_PROVIDER`, `GOSEC_AI_API_KEY` and
 `GOSEC_AI_BASE_URL` in its child environment so inherited optional AI settings
