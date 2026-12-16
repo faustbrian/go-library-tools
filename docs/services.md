@@ -1,6 +1,6 @@
 # Service Fixtures
 
-<!-- cspell:words RABBITSTREAM -->
+<!-- cspell:words RABBITSTREAM rediss tmpfs -->
 
 The gate runner owns generic PostgreSQL, Valkey, TLS Valkey, Redis, NATS, NSQ,
 RabbitMQ, RabbitMQ Streams, and OpenSearch fixtures used by current libraries.
@@ -48,8 +48,9 @@ task-owned network. Both require the `default` user's generated password, and
 the replica follows the primary over TLS. Each lease generates a one-day CA and
 a server certificate that names only `localhost`, so a client that dials
 `127.0.0.1` with server-name verification must fail. The primary enables
-`DEBUG RESTART`, which restarts the server process in place, keeps its port and
-reloads the last `SAVE`. Data lives on a tmpfs and disappears with the lease.
+`DEBUG RESTART`, which restarts the server process in place and keeps its port.
+The server saves its dataset during that graceful restart and loads it again.
+Data lives on a tmpfs and disappears with the lease.
 
 The gate environment exposes `VALKEY_TLS_ENDPOINT` and
 `VALKEY_TLS_REPLICA_ENDPOINT` as `rediss://localhost:<port>` URLs,

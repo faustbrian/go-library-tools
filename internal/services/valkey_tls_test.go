@@ -77,6 +77,8 @@ func TestManagerStartsTLSValkeyPrimaryAndReplica(t *testing.T) {
 		"docker cp " + filepath.Join(directory, "replica.conf") + " golib-valkey-tls-task-replica:/etc/valkey.conf",
 		"docker start golib-valkey-tls-task-primary", "docker start golib-valkey-tls-task-replica",
 		"type=tmpfs,destination=/data", "target=/fixture,readonly",
+		"-p 127.0.0.1::6379", "valkey-cli --tls --cacert /fixture/ca.crt --sni localhost PING",
+		"valkey-cli --tls --cacert /fixture/ca.crt --sni localhost INFO replication",
 	} {
 		if !strings.Contains(commands, expected) {
 			t.Fatalf("commands lack %q:\n%s", expected, commands)
@@ -179,6 +181,22 @@ func TestManagerTLSValkeyFailsWhenReplicaNeverLinks(t *testing.T) {
 	}
 	if removed := backend.removed(); !reflect.DeepEqual(removed, []string{"golib-valkey-tls-task-replica", "golib-valkey-tls-task-primary"}) {
 		t.Fatalf("failed start removed = %#v", removed)
+	}
+	if !strings.Contains(strings.Join(backend.commands, "\n"), "docker network rm golib-valkey-tls-task") {
+		t.Fatal("failed start kept the fixture network")
+	}
+}
+
+func TestManagerTLSValkeyFailsBeforeDockerWhenFilesFail(t *testing.T) {
+	backend := &valkeyTLSBackend{}
+	files := &recordingServiceFiles{failureOperation: "write", failureAt: 3}
+	manager := Manager{Process: backend.run, Token: fixedToken, Wait: successfulWait, Workspace: t.TempDir(), Files: files}
+	lease, err := manager.Start(context.Background(), []string{"valkey-tls"})
+	if lease != nil || err == nil || !strings.Contains(err.Error(), "write TLS Valkey server.key") {
+		t.Fatalf("Start() = %v, %v", lease, err)
+	}
+	if len(backend.commands) != 0 {
+		t.Fatalf("file failure still ran %q", backend.commands)
 	}
 }
 
