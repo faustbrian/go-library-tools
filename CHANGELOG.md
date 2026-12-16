@@ -4,6 +4,21 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- Shard library-ci's `Quality / selected modules` job. It now runs one
+  matrix job per group of at most eight selected modules, so each job's
+  share of a repository with many modules is bounded. A selection of
+  eight or fewer modules keeps the single job and its
+  `evidence-selected-modules` artifact; larger selections name each job and
+  artifact by shard. Required still fails when any shard fails, is cancelled
+  or is missing, and the release rehearsal runs once, in the first shard. The
+  local-test budget and the fuzz smoke candidate and target limits now apply
+  per shard. On metadata-only changes the skipped quality check shows the
+  unexpanded name `${{ matrix.shard.name }}`, so branch protection should
+  keep requiring only `Required`. See
+  [Workflows](docs/workflows.md#consumer-workflows).
+
 ## 2.10.0 - 2026-12-16
 
 Recorded as a prepared release candidate on this date; public availability
