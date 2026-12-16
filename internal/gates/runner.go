@@ -17,6 +17,7 @@ import (
 	"go/token"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -732,16 +733,38 @@ func (runner *Runner) scanSelectedSecurity(ctx context.Context, output io.Writer
 	return nil
 }
 
-func (runner Runner) runRepositorySecrets(ctx context.Context, output io.Writer, attribution string) error {
-	return runner.withGitleaksScans(ctx, func(stage, directory string, args []string) error {
-		return runner.securityTool(ctx, output, attribution, stage, directory, gitleaksTool, args...)
+func (runner Runner) runRepositorySecrets(ctx context.Context, output io.Writer, attribution string) (result error) {
+	cleanupTools := runner.ownCompilerTools()
+	defer func() { result = errors.Join(result, cleanupTools()) }()
+	return runner.withGitleaksScans(ctx, func(stage, directory string, environment map[string]string, args []string) error {
+		return runner.securityToolEnvironment(ctx, output, attribution, stage, directory, gitleaksTool, environment, args...)
 	})
+}
+
+// ownCompilerTools lets one standalone secret scan build its scanner once for
+// both scans. A selected security pass already owns the binaries and keeps
+// them; the returned cleanup removes only binaries this call owns.
+func (runner *Runner) ownCompilerTools() func() error {
+	if runner.compilerToolBinaries != nil {
+		return func() error { return nil }
+	}
+	binaries := make(map[compilerTool]string)
+	runner.compilerToolBinaries = binaries
+	return func() error {
+		var result error
+		for _, binary := range binaries {
+			if err := os.RemoveAll(filepath.Dir(binary)); err != nil {
+				result = errors.Join(result, fmt.Errorf("compiler tool cleanup: %w", err))
+			}
+		}
+		return result
+	}
 }
 
 // withGitleaksScans owns the generated configuration, the validated repository
 // ignore entries and the bounded source snapshots for one secret scan, and
 // runs the history scan before the current-tree scan.
-func (runner Runner) withGitleaksScans(ctx context.Context, scan func(stage, directory string, args []string) error) error {
+func (runner Runner) withGitleaksScans(ctx context.Context, scan func(stage, directory string, environment map[string]string, args []string) error) error {
 	if runner.secretChanges != nil {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, changedSecretBudget)
@@ -766,12 +789,13 @@ func (runner Runner) withGitleaksScans(ctx context.Context, scan func(stage, dir
 	if runner.secretChanges != nil {
 		logOptions = "--full-history --diff-merges=first-parent --no-renames " + gitleaksLogFormatOptions + " " + runner.secretChanges.base + ".." + runner.secretChanges.head
 	}
-	if err := scan("secrets-history", sources.history, []string{
+	environment := gitleaksScannerEnvironment(sources.template)
+	if err := scan("secrets-history", sources.history, environment, []string{
 		"git", ".", "--config", configPath, "--log-opts=" + logOptions, "--ignore-gitleaks-allow",
 		"--gitleaks-ignore-path", sources.ignoreRoot, "--no-banner", "--redact"}); err != nil {
 		return errors.Join(err, cleanupSources(), cleanupSecrets())
 	}
-	if err := scan("secrets-current-tree", sources.current, []string{
+	if err := scan("secrets-current-tree", sources.current, environment, []string{
 		"dir", ".", "--config", configPath, "--ignore-gitleaks-allow",
 		"--gitleaks-ignore-path", sources.ignoreRoot, "--no-banner", "--redact"}); err != nil {
 		return errors.Join(err, cleanupSources(), cleanupSecrets())
@@ -785,19 +809,24 @@ func (runner Runner) withGitleaksScans(ctx context.Context, scan func(stage, dir
 	return nil
 }
 
-// gitleaksLogFormatOptions pin the history patch format gitleaks parses.
-// Personal or system settings such as log.date, log.decorate,
-// log.showSignature, log.showRoot, format.pretty, color.ui, diff.noprefix or
-// diff.interHunkContext otherwise change the patch headers, drop the root
-// commit or shift added-line numbers. Pinning them as log options
-// leaves the scanner's own module download with the caller's Git
-// configuration (proxies, certificates, URL rewrites).
+// gitleaksLogFormatOptions pin the history patch format gitleaks parses. The
+// scanner already runs without caller Git configuration (see
+// gitleaksScannerEnvironment); the options remain as defence in depth.
 const gitleaksLogFormatOptions = "--root --pretty=medium --date=default --no-decorate --no-show-signature --no-abbrev-commit --no-color --src-prefix=a/ --dst-prefix=b/ --no-relative --no-ext-diff --no-textconv --inter-hunk-context=0 --submodule=short"
 
-// gitleaksEnvironment clears GIT_DIFF_OPTS, which would otherwise override the
-// scanner's -U0 patch context. It does not affect module downloads.
-func gitleaksEnvironment() map[string]string {
-	return map[string]string{"GOWORK": "off", "GIT_DIFF_OPTS": ""}
+// gitleaksScannerEnvironment isolates the built scanner from the caller's Git
+// configuration and attributes: personal and system config, system
+// attributes, GIT_DIFF_OPTS and init templates can otherwise hide history
+// patches or change their format. The snapshot repository is itself created
+// from the same empty template, so it carries no copied config or attributes.
+func gitleaksScannerEnvironment(template string) map[string]string {
+	return map[string]string{
+		"GIT_CONFIG_GLOBAL":   os.DevNull,
+		"GIT_CONFIG_NOSYSTEM": "1",
+		"GIT_ATTR_NOSYSTEM":   "1",
+		"GIT_DIFF_OPTS":       "",
+		"GIT_TEMPLATE_DIR":    template,
+	}
 }
 
 func checkSecuritySuppressions(root string) error {
@@ -985,7 +1014,13 @@ func (runner Runner) goTool(ctx context.Context, output io.Writer, module, gate,
 	return runner.command(ctx, output, module, gate, directory, arguments...)
 }
 
-func (runner Runner) securityTool(ctx context.Context, output io.Writer, module, gate, directory, tool string, args ...string) (result error) {
+func (runner Runner) securityTool(ctx context.Context, output io.Writer, module, gate, directory, tool string, args ...string) error {
+	return runner.securityToolEnvironment(ctx, output, module, gate, directory, tool, nil, args...)
+}
+
+// securityToolEnvironment adds environment to the scanner process only, never
+// to a compiler-tool build.
+func (runner Runner) securityToolEnvironment(ctx context.Context, output io.Writer, module, gate, directory, tool string, extra map[string]string, args ...string) (result error) {
 	gitleaks := tool == gitleaksTool
 	gosec := tool == "github.com/securego/gosec/v2/cmd/gosec@"+gosecVersion
 	govulncheck := tool == "golang.org/x/vuln/cmd/govulncheck@"+govulncheckVersion
@@ -1016,9 +1051,9 @@ func (runner Runner) securityTool(ctx context.Context, output io.Writer, module,
 			}
 			if gitleaks {
 				stdout.metadata = &secretMetadata{}
-				// Go run reports the child status as its final stderr line while itself
-				// returning status 1. Gitleaks reserves 42 here for completed findings;
-				// its setup and scanning errors still use status 1.
+				// Gitleaks reserves 42 here for completed findings; its setup and
+				// scanning errors still use status 1. A built scanner exits 42 itself,
+				// while go run reports the child status as its final stderr line.
 				stderr.terminalLine = "exit status 42"
 			}
 			name, scannerArguments := "go", arguments
@@ -1026,9 +1061,7 @@ func (runner Runner) securityTool(ctx context.Context, output io.Writer, module,
 				name, scannerArguments = binary, args
 			}
 			environment := map[string]string{"GOWORK": "off"}
-			if gitleaks {
-				environment = gitleaksEnvironment()
-			}
+			maps.Copy(environment, extra)
 			if gosec {
 				// The owned source scanner is read-only, not an AI autofix client.
 				environment["GOSEC_AI_PROVIDER"] = ""
@@ -1046,7 +1079,9 @@ func (runner Runner) securityTool(ctx context.Context, output io.Writer, module,
 			}
 			if err != nil || overflow != nil {
 				var classification error
-				if err != nil && overflow == nil && ctx.Err() == nil && gitleaks && stderr.matchedTerminalLine() {
+				var gitleaksStatus interface{ ExitCode() int }
+				gitleaksFindings := errors.As(err, &gitleaksStatus) && gitleaksStatus.ExitCode() == 42
+				if err != nil && overflow == nil && ctx.Err() == nil && gitleaks && (gitleaksFindings || stderr.matchedTerminalLine()) {
 					classification = errors.New("secret-findings" + stdout.findingMetadata())
 				}
 				if err != nil && overflow == nil && ctx.Err() == nil && gosec {

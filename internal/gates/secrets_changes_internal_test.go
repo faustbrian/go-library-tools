@@ -79,7 +79,10 @@ func TestChangedSecretsSnapshotKeepsIntermediateHistoryAndOnlyChangedTree(t *tes
 					process.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
 					return process.Run()
 				}
-				if !strings.Contains(strings.Join(command.Args, " "), "gitleaks/v8@") {
+				if isGitleaksBuild(command) {
+					return nil
+				}
+				if filepath.Base(command.Name) != gitleaksCompilerTool.name {
 					return errors.New("unexpected runtime command")
 				}
 				if slices.Contains(command.Args, "git") {
@@ -262,7 +265,10 @@ func TestChangedSecretsLocalWithSecurityDisabledScansBeforeRuntime(t *testing.T)
 					process.Dir, process.Stdout, process.Stderr = command.Dir, command.Stdout, command.Stderr
 					return process.Run()
 				}
-				if strings.Contains(strings.Join(command.Args, " "), "gitleaks/v8@") {
+				if isGitleaksBuild(command) {
+					return nil
+				}
+				if filepath.Base(command.Name) == gitleaksCompilerTool.name {
 					scans++
 					if runtimeCommands != 0 {
 						t.Fatal("secret scan started after repository-controlled execution")

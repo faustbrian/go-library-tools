@@ -15,12 +15,22 @@ type compilerTool struct {
 	module  string
 	version string
 	command string
+	// standalone tools build with only their own module's requirement graph,
+	// matching `go run module@version`, without the shared importer pin.
+	standalone bool
 }
+
+// gitleaksCompilerTool builds the pinned scanner once with the caller's
+// environment, so its module download keeps the caller's proxy, certificate
+// and URL rewrite configuration while the built scanner runs isolated.
+var gitleaksCompilerTool = compilerTool{name: "gitleaks", module: "github.com/zricethezav/gitleaks/v8", version: gitleaksVersion, command: "github.com/zricethezav/gitleaks/v8", standalone: true}
 
 func securityCompilerTool(identity string) (compilerTool, bool) {
 	switch identity {
 	case "github.com/securego/gosec/v2/cmd/gosec@" + gosecVersion:
 		return compilerTool{name: "gosec", module: "github.com/securego/gosec/v2", version: gosecVersion, command: "github.com/securego/gosec/v2/cmd/gosec"}, true
+	case gitleaksTool:
+		return gitleaksCompilerTool, true
 	case "github.com/faustbrian/go-analysis/cmd/golib-analysis@" + goAnalysisVersion:
 		return compilerTool{name: "golib-analysis", module: "github.com/faustbrian/go-analysis", version: goAnalysisVersion, command: "github.com/faustbrian/go-analysis/cmd/golib-analysis"}, true
 	default:
@@ -57,6 +67,9 @@ func (runner Runner) withCompilerTool(ctx context.Context, tool compilerTool, an
 		}
 	}()
 	manifest := "module golib.invalid/" + tool.name + "-build\n\ngo 1.27.0\n\nrequire (\n " + tool.module + " " + tool.version + "\n golang.org/x/tools v0.50.0\n)\n"
+	if tool.standalone {
+		manifest = "module golib.invalid/" + tool.name + "-build\n\ngo 1.27.0\n\nrequire " + tool.module + " " + tool.version + "\n"
+	}
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte(manifest), 0o600); err != nil {
 		return fmt.Errorf("prepare compiler tool: %w", err)
 	}

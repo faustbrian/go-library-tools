@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -180,53 +181,62 @@ func (runner Runner) SecretFingerprints(ctx context.Context) error {
 	var fingerprints []string
 	seen := make(map[string]bool)
 	skipped := 0
-	err := runner.withGitleaksScans(ctx, func(stage, directory string, args []string) (result error) {
+	cleanupTools := runner.ownCompilerTools()
+	err := runner.withGitleaksScans(ctx, func(stage, directory string, environment map[string]string, args []string) (result error) {
 		template, cleanup, err := runner.createOwnedPolicy("gitleaks fingerprints", "gitleaks-fingerprints-*.tmpl", gitleaksFingerprintTemplate)
 		if err != nil {
 			return err
 		}
 		defer func() { result = errors.Join(result, cleanup()) }()
 		args = append(slices.Clone(args), "--exit-code=42", "--report-format=template", "--report-path=-", "--report-template", template)
-		stdout := &gitleaksFingerprintOutput{}
-		stdout.limit = maximumSecurityProcessOutput
-		stderr := &boundedProcessOutput{limit: maximumSecurityProcessOutput, terminalLine: "exit status 42"}
-		defer func() { clear(stdout.data.Bytes()); stdout.data.Reset() }()
-		runErr := runner.Executor.Run(ctx, Command{
-			cacheClass: verifierCache, Name: "go", Args: append([]string{"run", gitleaksTool}, args...),
-			Dir: directory, Env: gitleaksEnvironment(), boundedScanner: true, Stdout: stdout, Stderr: stderr,
+		return runner.withCompilerTool(ctx, gitleaksCompilerTool, func(binary string) error {
+			stdout := &gitleaksFingerprintOutput{}
+			stdout.limit = maximumSecurityProcessOutput
+			stderr := &boundedProcessOutput{limit: maximumSecurityProcessOutput, terminalLine: "exit status 42"}
+			defer func() { clear(stdout.data.Bytes()); stdout.data.Reset() }()
+			scannerEnvironment := map[string]string{"GOWORK": "off"}
+			maps.Copy(scannerEnvironment, environment)
+			runErr := runner.Executor.Run(ctx, Command{
+				cacheClass: verifierCache, Name: binary, Args: args,
+				Dir: directory, Env: scannerEnvironment, boundedScanner: true, Stdout: stdout, Stderr: stderr,
+			})
+			if stdout.didOverflow() || stderr.didOverflow() {
+				return fmt.Errorf("%s: gitleaks fingerprint output exceeded %d bytes", stage, maximumSecurityProcessOutput)
+			}
+			// A built scanner reports findings through its own exit status.
+			var status interface{ ExitCode() int }
+			findings := errors.As(runErr, &status) && status.ExitCode() == 42
+			if runErr != nil && (ctx.Err() != nil || (!findings && !stderr.matchedTerminalLine())) {
+				return errors.Join(fmt.Errorf("%s: gitleaks fingerprint scan failed", stage), ctx.Err())
+			}
+			for _, line := range strings.Split(stdout.data.String(), "\n") {
+				if line == "" {
+					continue
+				}
+				fingerprint, err := strconv.Unquote(line)
+				if err != nil || !strings.HasPrefix(line, "\"") {
+					return fmt.Errorf("%s: gitleaks fingerprint output is malformed", stage)
+				}
+				// History findings carry a commit and current-tree findings do not;
+				// anything else, such as a current-tree path that itself looks like
+				// commit:path, is counted rather than printed as the wrong kind.
+				fields := 3
+				if stage == "secrets-history" {
+					fields = 4
+				}
+				if !validGitleaksFingerprint(fingerprint) || strings.Count(fingerprint, ":") != fields-1 {
+					skipped++
+					continue
+				}
+				if !seen[fingerprint] {
+					seen[fingerprint] = true
+					fingerprints = append(fingerprints, fingerprint)
+				}
+			}
+			return nil
 		})
-		if stdout.didOverflow() || stderr.didOverflow() {
-			return fmt.Errorf("%s: gitleaks fingerprint output exceeded %d bytes", stage, maximumSecurityProcessOutput)
-		}
-		if runErr != nil && (ctx.Err() != nil || !stderr.matchedTerminalLine()) {
-			return errors.Join(fmt.Errorf("%s: gitleaks fingerprint scan failed", stage), ctx.Err())
-		}
-		for _, line := range strings.Split(stdout.data.String(), "\n") {
-			if line == "" {
-				continue
-			}
-			fingerprint, err := strconv.Unquote(line)
-			if err != nil || !strings.HasPrefix(line, "\"") {
-				return fmt.Errorf("%s: gitleaks fingerprint output is malformed", stage)
-			}
-			// History findings carry a commit and current-tree findings do not;
-			// anything else, such as a current-tree path that itself looks like
-			// commit:path, is counted rather than printed as the wrong kind.
-			fields := 3
-			if stage == "secrets-history" {
-				fields = 4
-			}
-			if !validGitleaksFingerprint(fingerprint) || strings.Count(fingerprint, ":") != fields-1 {
-				skipped++
-				continue
-			}
-			if !seen[fingerprint] {
-				seen[fingerprint] = true
-				fingerprints = append(fingerprints, fingerprint)
-			}
-		}
-		return nil
 	})
+	err = errors.Join(err, cleanupTools())
 	if err != nil {
 		return err
 	}
