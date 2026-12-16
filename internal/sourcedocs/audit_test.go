@@ -625,7 +625,7 @@ func TestCommentLinksStillCheckParagraphTextAroundCodeBlocks(t *testing.T) {
 	}
 }
 
-func TestCommentLinksDoNotReadListItemsAsDefinitions(t *testing.T) {
+func TestCommentLinksDoNotReadListItemsOrHeadingsAsDefinitions(t *testing.T) {
 	root := trackedFixture(t, map[string]string{
 		"go.mod": "module example\n",
 		"doc.go": "// Package example names its types:\n" +
@@ -635,6 +635,10 @@ func TestCommentLinksDoNotReadListItemsAsDefinitions(t *testing.T) {
 			"// In order:\n" +
 			"//  1. [Client]: sends requests.\n" +
 			"//  2. [x]: ftp://h\n" +
+			"//\n" +
+			"// # [Client]: sends requests.\n" +
+			"//\n" +
+			"// Headings are prose too.\n" +
 			"package example\n",
 	})
 	report, err := Audit(t.Context(), root)
@@ -642,7 +646,7 @@ func TestCommentLinksDoNotReadListItemsAsDefinitions(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := codes(report); slices.Contains(got, "comment-link") {
-		t.Fatalf("list items were read as link definitions: %v", got)
+		t.Fatalf("list items or headings were read as link definitions: %v", got)
 	}
 }
 
@@ -658,6 +662,8 @@ func TestCommentLinksCheckDefinitionsAutoLinksAndCredentialURLs(t *testing.T) {
 		{"definition", "// Package example cites [x].\n//\n// [x]: https://u:p@h\n", 2},
 		// The parenthesized URL is an auto-link; it fails resolution and the scan.
 		{"auto-link in markdown link", "// Package example cites [spec](https://u:p@h/spec).\n", 2},
+		// go/doc/comment accepts text after the URL; the definition still fails.
+		{"definition with trailing text", "// Package example cites [x].\n//\n// [x]: ftp://h note\n", 1},
 		{"bare credential URL in prose", "// Package example fetches https://u:p@h/data.\n", 1},
 		{"credential URL in a code block", "// Package example fetches:\n//\n//\tget(\"https://user:token@host/data\")\n", 1},
 	}

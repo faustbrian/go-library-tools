@@ -23,7 +23,7 @@ var secretPattern = regexp.MustCompile(`(?:AKIA[0-9A-Z]{16}|(?:ghp|gho|ghu|ghs|g
 var markerPattern = regexp.MustCompile(`\b(TODO|FIXME|HACK|NOTE|WARNING)\b`)
 var issuePattern = regexp.MustCompile(`(?:https://[^\s]+/(?:issues|pull)/[0-9]+|\b[A-Z][A-Z0-9]+-[0-9]+\b|#[0-9]+\b)`)
 var linkPattern = regexp.MustCompile(`(?m)\[[^\]\n]+\]\(([^)\s]+)\)|^\s*\[[^\]\n]+\]:\s*(\S+)`)
-var definitionLinePattern = regexp.MustCompile(`(?m)^[ \t]*\[([^\]\n]+)\]:[ \t]*(\S+)[ \t]*$`)
+var definitionLinePattern = regexp.MustCompile(`(?m)^[ \t]*\[([^\]\n]+)\]:[ \t]*(.*\S)[ \t]*$`)
 var externalURLPattern = regexp.MustCompile(`https?://[^\s<>]+`)
 var deprecationMarkerPattern = regexp.MustCompile(`(?i)^deprecated\s*:`)
 var generatorPathPattern = regexp.MustCompile(`\.(?:go|php|py|sh|rb)$`)
@@ -641,12 +641,15 @@ func linkCheckedText(source string) string {
 }
 
 // writeProse writes heading, paragraph and list text, skipping code blocks.
-// Every list-item line keeps a "- " marker, so an item such as
-// "- [Client]: sends requests." is never read as a link definition.
+// Headings keep a "# " marker and every list-item line a "- " marker, so
+// "# [Client]: sends requests." or "- [Client]: sends requests." is never
+// read as a link definition.
 func writeProse(builder *strings.Builder, blocks []comment.Block) {
 	for _, block := range blocks {
 		switch block := block.(type) {
 		case *comment.Heading:
+			// Keep the heading marker for the same reason as list items.
+			builder.WriteString("# ")
 			writeProseText(builder, block.Text)
 		case *comment.Paragraph:
 			writeProseText(builder, block.Text)
