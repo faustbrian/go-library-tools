@@ -409,7 +409,10 @@ func TestRepositoryGitleaksIgnorePinnedScanner(t *testing.T) {
 		t.Fatalf("large-file history finding printed %q, want %q", got, big)
 	}
 	// A commit-bound entry does not suppress the same location in another commit.
-	writeIgnore(current["a.txt"], current["b.txt"], added, want[0], want[1], "d.txt:generic-api-key:3", big)
+	// Name the entries rather than index the sorted list: the commit SHA can
+	// sort on either side of "d.txt", so indexes would pick different kinds.
+	writeIgnore(current["a.txt"], current["b.txt"], added,
+		twoLines+":d.txt:generic-api-key:1", twoLines+":d.txt:generic-api-key:3", "d.txt:generic-api-key:3", big)
 	commitFile("d.txt", credential("F")+"plain\n"+credential("E"))
 	if err := runner.Secrets(t.Context()); !singleFinding(err, "secrets-history") {
 		t.Fatalf("a commit-bound entry suppressed the same location in another commit: %v", err)
@@ -531,7 +534,8 @@ func TestGitleaksScannerIsolatedFromCallerGitConfiguration(t *testing.T) {
 					if len(command.Args) > 2 && command.Args[0] == "init" {
 						template, _ = strings.CutPrefix(command.Args[2], "--template=")
 					}
-					if slices.Contains(command.Args, "bundle") || slices.Contains(command.Args, "init") || slices.Contains(command.Args, "fetch") {
+					if slices.Contains(command.Args, "bundle") || slices.Contains(command.Args, "init") || slices.Contains(command.Args, "fetch") ||
+						(len(command.Args) > 2 && command.Args[0] == "-C" && filepath.Base(command.Args[1]) == "history" && command.Args[2] == "cat-file") {
 						snapshot = append(snapshot, command)
 					}
 					return runFixtureGit(ctx, command)
@@ -589,8 +593,13 @@ func TestGitleaksScannerIsolatedFromCallerGitConfiguration(t *testing.T) {
 				"HOME": home, "XDG_CONFIG_HOME": home, "GIT_CONFIG_GLOBAL": os.DevNull,
 				"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_COUNT": "0", "GIT_CONFIG_PARAMETERS": "",
 			}
-			if len(snapshot) != 3 {
-				t.Fatalf("snapshot bundle, init and fetch commands = %d", len(snapshot))
+			// Changed-range runs also check that both range commits exist.
+			wantSnapshot := 3
+			if mode == "changed" {
+				wantSnapshot = 5
+			}
+			if len(snapshot) != wantSnapshot {
+				t.Fatalf("snapshot bundle, init, fetch and cat-file commands = %d, want %d", len(snapshot), wantSnapshot)
 			}
 			for _, command := range snapshot {
 				if slices.Contains(command.Args, "bundle") {
