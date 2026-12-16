@@ -26,6 +26,13 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Require a `lint-floor` scanner row, for the glippy lint floor, in place of
+  `staticcheck` in the security matrix schema and `golib security validate`.
+  No gate runs standalone Staticcheck since 2.9.0. An existing `staticcheck`
+  row stays valid as the retired name for the lint-floor row; a module record
+  that carries both is rejected. See the
+  [ecosystem security contract](docs/ecosystem/security/README.md).
+
 - New decision-digest changelog lines no longer need a secrets-policy edit or
   a tools release; `generic-api-key` no longer runs on Markdown.
 

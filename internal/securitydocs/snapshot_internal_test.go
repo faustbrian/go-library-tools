@@ -32,7 +32,7 @@ func TestValidateUsesOneSecurityMatrixSnapshot(t *testing.T) {
 }
 
 func testPassingMatrix() []byte {
-	names := []string{"codeql", "dependency-review", "go-vet", "gosec", "govulncheck", "license", "owned-analysis", "secret-current-tree", "secret-history", "staticcheck", "workflow-analysis"}
+	names := []string{"codeql", "dependency-review", "go-vet", "gosec", "govulncheck", "license", "lint-floor", "owned-analysis", "secret-current-tree", "secret-history", "workflow-analysis"}
 	rows := make([]string, 0, len(names))
 	for _, name := range names {
 		rows = append(rows, fmt.Sprintf(`{"name":%q,"tool_version":"test","command":"test","status":"passed","completed_at":"2099-09-01T00:00:00Z","result":"passed","result_sha256":"%s"}`, name, strings.Repeat("a", 64)))

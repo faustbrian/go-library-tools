@@ -14,7 +14,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["name", "tool_version", "command", "status", "completed_at", "result", "result_sha256"],
       "properties": {
-        "name": {"enum": ["codeql", "dependency-review", "go-vet", "gosec", "govulncheck", "license", "owned-analysis", "secret-current-tree", "secret-history", "staticcheck", "workflow-analysis"]},
+        "name": {"enum": ["codeql", "dependency-review", "go-vet", "gosec", "govulncheck", "license", "lint-floor", "owned-analysis", "secret-current-tree", "secret-history", "staticcheck", "workflow-analysis"]},
         "tool_version": {"$ref": "#/$defs/text"},
         "command": {"$ref": "#/$defs/text"},
         "status": {"enum": ["passed", "failed", "not-applicable"]},
@@ -44,6 +44,13 @@
         "release_verdict": {"$ref": "#/$defs/verdict"}
       },
       "allOf": [
+        {
+          "$comment": "staticcheck is a retired name for lint-floor kept for existing records; a record carries at most one of them.",
+          "not": {"properties": {"scanners": {"allOf": [
+            {"contains": {"properties": {"name": {"const": "lint-floor"}}}},
+            {"contains": {"properties": {"name": {"const": "staticcheck"}}}}
+          ]}}}
+        },
         {
           "if": {"properties": {"release_verdict": {"properties": {"status": {"const": "pass"}}}}},
           "then": {"properties": {"scanners": {"minItems": 11, "items": {"allOf": [{"$ref": "#/$defs/scanner"}, {"properties": {"status": {"const": "passed"}}}]}}}}

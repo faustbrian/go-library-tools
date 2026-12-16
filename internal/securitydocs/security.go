@@ -45,11 +45,20 @@ var requiredScanners = []string{
 	"gosec",
 	"govulncheck",
 	"license",
+	"lint-floor",
 	"owned-analysis",
 	"secret-current-tree",
 	"secret-history",
-	"staticcheck",
 	"workflow-analysis",
+}
+
+// retiredScanners maps a scanner name that no gate runs any more to the
+// required scanner that replaced it. Existing records keep their original
+// rows rather than relabeling them as observations of the successor, so a
+// retired row still satisfies its successor's requirement. A record must not
+// carry both names.
+var retiredScanners = map[string]string{
+	"staticcheck": "lint-floor",
 }
 
 type riskRegister struct {
@@ -249,16 +258,20 @@ func admitModules(records []moduleRecord, risksByID map[string]risk, matrixDiges
 		failed := false
 		seenScanners := map[string]struct{}{}
 		for _, scanner := range module.Scanners {
-			if !member(scanner.Name, requiredScanners...) || strings.TrimSpace(scanner.ToolVersion) == "" ||
+			required, retired := retiredScanners[scanner.Name]
+			if !retired {
+				required = scanner.Name
+			}
+			if !member(required, requiredScanners...) || strings.TrimSpace(scanner.ToolVersion) == "" ||
 				strings.TrimSpace(scanner.Command) == "" || strings.TrimSpace(scanner.Result) == "" ||
 				!digestPattern.MatchString(scanner.ResultSHA256) ||
 				!member(scanner.Status, "passed", "failed", "not-applicable") {
 				return errors.New("module record has invalid scanner result")
 			}
-			if _, exists := seenScanners[scanner.Name]; exists {
+			if _, exists := seenScanners[required]; exists {
 				return errors.New("module record has duplicate scanner")
 			}
-			seenScanners[scanner.Name] = struct{}{}
+			seenScanners[required] = struct{}{}
 			if _, err := time.Parse(time.RFC3339, scanner.CompletedAt); err != nil {
 				return errors.New("module record has invalid scanner completion")
 			}

@@ -27,8 +27,8 @@ def main():
         ),
     }
     scanner_names = [
-        "codeql", "dependency-review", "go-vet", "gosec", "govulncheck", "license",
-        "owned-analysis", "secret-current-tree", "secret-history", "staticcheck", "workflow-analysis",
+        "codeql", "dependency-review", "go-vet", "gosec", "govulncheck", "license", "lint-floor",
+        "owned-analysis", "secret-current-tree", "secret-history", "workflow-analysis",
     ]
     risk = {
         "id": "SEC-1", "module": "github.com/acme/example", "severity": "medium",
@@ -144,6 +144,16 @@ def main():
             else:
                 verdict["residual_risks"] = value
             cases.append((f"{status}-{value}-residuals", invalid, False))
+    retired = copy.deepcopy(full)
+    for row in retired["security-matrix.json"]["modules"][0]["scanners"]:
+        if row["name"] == "lint-floor":
+            row["name"] = "staticcheck"
+    cases.append(("pass-retired-staticcheck", retired, True))
+    both_lint = copy.deepcopy(blocked)
+    both_lint["security-matrix.json"]["modules"][0]["scanners"] = [
+        dict(scanner, name="lint-floor"), dict(scanner, name="staticcheck"),
+    ]
+    cases.append(("blocked-lint-floor-and-retired-staticcheck", both_lint, False))
     short_pass = copy.deepcopy(full)
     short_pass["security-matrix.json"]["modules"][0]["scanners"].pop()
     cases.append(("pass-ten-scanners", short_pass, False))

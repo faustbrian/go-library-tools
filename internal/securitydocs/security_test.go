@@ -469,6 +469,10 @@ func TestValidateDistinguishesPassingAndNonpassingScannerRows(t *testing.T) {
 		{"pass inapplicable middle", "pass", strings.Replace(complete, scanner("gosec", "passed"), scanner("gosec", "not-applicable"), 1), false},
 		{"pass inapplicable last", "pass", strings.Replace(complete, scanner("workflow-analysis", "passed"), scanner("workflow-analysis", "not-applicable"), 1), false},
 		{"pass duplicate", "pass", complete + "," + scanner("gosec", "passed"), false},
+		{"pass retired staticcheck", "pass", strings.Replace(complete, scanner("lint-floor", "passed"), scanner("staticcheck", "passed"), 1), true},
+		{"pass lint-floor and retired staticcheck", "pass", strings.Replace(complete, scanner("codeql", "passed"), scanner("staticcheck", "passed"), 1), false},
+		{"fail lint-floor and retired staticcheck", "fail", scanner("lint-floor", "failed") + "," + scanner("staticcheck", "passed"), false},
+		{"fail retired staticcheck", "fail", scanner("staticcheck", "failed"), true},
 		{"fail empty", "fail", "", true},
 		{"fail partial", "fail", scanner("gosec", "failed"), true},
 		{"fail duplicate scanner", "fail", scanner("gosec", "failed") + "," + scanner("gosec", "passed"), false},
@@ -927,7 +931,7 @@ func TestValidateRejectsUnicodeBlankOwnershipWithoutChangingDocuments(t *testing
 }
 
 func scanners(status string) string {
-	names := []string{"codeql", "dependency-review", "go-vet", "gosec", "govulncheck", "license", "owned-analysis", "secret-current-tree", "secret-history", "staticcheck", "workflow-analysis"}
+	names := []string{"codeql", "dependency-review", "go-vet", "gosec", "govulncheck", "license", "lint-floor", "owned-analysis", "secret-current-tree", "secret-history", "workflow-analysis"}
 	values := make([]string, 0, len(names))
 	for _, name := range names {
 		values = append(values, scanner(name, status))
