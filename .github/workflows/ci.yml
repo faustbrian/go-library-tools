@@ -327,6 +327,8 @@ jobs:
               internal/gates/secrets_changes_internal_test.go \
               internal/gates/ethereum_trie_fixture_policy_internal_test.go \
               internal/gates/jsonapi_digest_policy_hosted_test.go \
+              internal/gates/decision_digest_policy_internal_test.go \
+              internal/gates/auth_metadata_policy_internal_test.go \
               internal/gates/public_password_github_metadata_policy_internal_test.go \
               internal/gates/public_policy_source_history_internal_test.go \
               internal/gates/openapi_digest_policy_internal_test.go \
@@ -343,7 +345,7 @@ jobs:
           export GOTMPDIR="${task}/tmp" TMPDIR="${task}/tmp"
           test "$(go env GOVERSION)" = go1.27.5
           go test -p=1 ./internal/gates \
-            -run '^(TestChangedSecretsPinnedScannerRetainsFindings|TestEthereumTrieFixturePolicyHosted|TestJSONAPIDecisionDigestPolicyHosted|TestOpenAPIDecisionDigestPolicyIntegration|TestIdentityEvidencePolicyPinnedScanner|TestIdentitySourcePolicyPinnedScanner|TestGitHubPublicExamplesPolicyIntegration|TestPublicPasswordAndGitHubMetadataPinnedScanner|TestPublicPolicySourceHistoryPinnedScanner|TestEmbeddedGitleaksPolicyPinnedScanner)$' -count=1 -timeout=15m
+            -run '^(TestChangedSecretsPinnedScannerRetainsFindings|TestEthereumTrieFixturePolicyHosted|TestJSONAPIDecisionDigestPolicyHosted|TestDecisionDigestRecordsPassWithoutPerDigestEntries|TestOpenAPIDecisionDigestPolicyIntegration|TestIdentityEvidencePolicyPinnedScanner|TestIdentitySourcePolicyPinnedScanner|TestGitHubPublicExamplesPolicyIntegration|TestPublicPasswordAndGitHubMetadataPinnedScanner|TestPublicPolicySourceHistoryPinnedScanner|TestEmbeddedGitleaksPolicyPinnedScanner)$' -count=1 -timeout=15m
 
   compatibility-consumer-scope:
     name: Compatibility consumer scope

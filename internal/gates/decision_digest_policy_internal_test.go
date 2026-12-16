@@ -86,9 +86,14 @@ func TestDecisionDigestRecordsPassWithoutPerDigestEntries(t *testing.T) {
 			}
 			for _, mode := range []string{"git", "dir"} {
 				t.Run(mode, func(t *testing.T) {
-					identities := func(config string) []string {
+					identities := func(config string, wantFindings bool) []string {
 						t.Helper()
-						findings, _, _ := runGitleaksIntegration(t, root, config, mode)
+						findings, _, err := runGitleaksIntegration(t, root, config, mode)
+						// A config that fails to load must not pass vacuously: the
+						// scanner exits cleanly only when it found nothing.
+						if wantFindings != (err != nil) {
+							t.Fatalf("scanner error = %v, want error %v", err, wantFindings)
+						}
 						got := make([]string, 0, len(findings))
 						for _, finding := range findings {
 							parts := strings.Split(finding.Fingerprint, ":")
@@ -103,15 +108,15 @@ func TestDecisionDigestRecordsPassWithoutPerDigestEntries(t *testing.T) {
 					}
 					// The default policy must flag every fixture line, so each one
 					// really exercises generic-api-key.
-					if got, want := len(identities(defaultConfig)), strings.Count(strings.Join(mapsValues(test.files), ""), "\n"); got != want {
-						t.Fatalf("default policy flagged %d fixture lines, want all %d: %v", got, want, identities(defaultConfig))
+					if got, want := len(identities(defaultConfig, true)), strings.Count(strings.Join(mapsValues(test.files), ""), "\n"); got != want {
+						t.Fatalf("default policy flagged %d fixture lines, want all %d: %v", got, want, identities(defaultConfig, true))
 					}
 					want := make([]string, 0, len(test.rejected))
 					for _, item := range test.rejected {
 						want = append(want, fmt.Sprintf("%s:%d", item.path, item.line))
 					}
 					slices.Sort(want)
-					if got := identities(config); !slices.Equal(got, want) {
+					if got := identities(config, len(want) > 0); !slices.Equal(got, want) {
 						t.Fatalf("central policy findings = %v, want %v", got, want)
 					}
 				})
