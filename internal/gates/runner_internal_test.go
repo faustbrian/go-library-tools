@@ -229,8 +229,9 @@ func TestCheckModuleLocalPropagatesEachCommandFailure(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// gofmt, tidy, vet and test; the lint floor runs after every module.
 	module := inventory.Module{Directory: ".", Gates: map[string]bool{"lint": true, "tests": true, "documentation": true}}
-	for failAt := 1; failAt <= 6; failAt++ {
+	for failAt := 1; failAt <= 4; failAt++ {
 		t.Run(fmt.Sprintf("command-%d", failAt), func(t *testing.T) {
 			calls := 0
 			runner := Runner{Root: root, Executor: executorFunction(func(context.Context, Command) error {

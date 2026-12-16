@@ -228,7 +228,7 @@ func TestOwnedAnalysisCompatibleGraphIntegration(t *testing.T) {
 func TestCompilerToolsPreserveIsolationFailureAndPrivacy(t *testing.T) {
 	t.Setenv("GOTOOLCHAIN", "local")
 	tools := make([]compilerTool, 0, 3)
-	tools = append(tools, staticcheckCompilerTool)
+	tools = append(tools, lintFloorCompilerTool)
 	for _, identity := range []string{"github.com/securego/gosec/v2/cmd/gosec@" + gosecVersion, "github.com/faustbrian/go-analysis/cmd/golib-analysis@" + goAnalysisVersion} {
 		tool, ok := securityCompilerTool(identity)
 		if !ok {
@@ -486,7 +486,8 @@ func TestCompilerToolsProductionPipelineIntegration(t *testing.T) {
 		t.Fatal("executor lost task workspace")
 	}
 	observer := workspaceExecutor{directory: workspace.TemporaryDirectory(), run: func(ctx context.Context, command Command) error {
-		if name := filepath.Base(command.Name); name == "gosec" || name == "golib-analysis" || name == "staticcheck" || name == lintFloorCompilerTool.name {
+		// glippy requires a newer golang.org/x/tools than the shared pin.
+		if name := filepath.Base(command.Name); name == "gosec" || name == "golib-analysis" {
 			var identity strings.Builder
 			if err := executor.Run(ctx, Command{Name: "go", Args: []string{"version", "-m", command.Name}, Dir: command.Dir, Stdout: &identity, Stderr: io.Discard}); err != nil {
 				return err
@@ -499,12 +500,12 @@ func TestCompilerToolsProductionPipelineIntegration(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		for _, name := range []string{"gosec", "golib-analysis", "staticcheck", lintFloorCompilerTool.name} {
+		for _, name := range []string{"gosec", "golib-analysis", lintFloorCompilerTool.name} {
 			if filepath.Base(command.Name) == name {
 				observed[name]++
 			}
 		}
-		for _, identity := range []string{"golang.org/x/vuln/cmd/govulncheck@", "github.com/google/go-licenses/v2@", "github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@", "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@", "golang.org/x/exp/cmd/apidiff@", "github.com/zricethezav/gitleaks/v8@"} {
+		for _, identity := range []string{"golang.org/x/vuln/cmd/govulncheck@", "github.com/google/go-licenses/v2@", "github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@", "golang.org/x/exp/cmd/apidiff@", "github.com/zricethezav/gitleaks/v8@"} {
 			if len(command.Args) > 1 && strings.HasPrefix(command.Args[1], identity) {
 				observed[identity]++
 			}
@@ -529,7 +530,7 @@ func TestCompilerToolsProductionPipelineIntegration(t *testing.T) {
 	if err := runner.Check(t.Context(), []string{"."}); err != nil {
 		t.Fatalf("real full pipeline: %v\n%s", err, output.String())
 	}
-	for _, name := range []string{"gosec", "golib-analysis", "staticcheck", "golang.org/x/vuln/cmd/govulncheck@", "github.com/google/go-licenses/v2@", "github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@", "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@", "golang.org/x/exp/cmd/apidiff@", "github.com/zricethezav/gitleaks/v8@", lintFloorCompilerTool.name} {
+	for _, name := range []string{"gosec", "golib-analysis", "golang.org/x/vuln/cmd/govulncheck@", "github.com/google/go-licenses/v2@", "github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@", "golang.org/x/exp/cmd/apidiff@", "github.com/zricethezav/gitleaks/v8@", lintFloorCompilerTool.name} {
 		if observed[name] == 0 {
 			t.Fatalf("real pipeline did not complete %s", name)
 		}

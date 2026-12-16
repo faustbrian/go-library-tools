@@ -266,7 +266,12 @@ jobs:
             printf '%s\n' "${repository_status}" >"${RUNNER_TEMP}/shared-repository.status"
             restore_copied_tooling
             trap - EXIT HUP INT TERM
-            "${RUNNER_TEMP}/golib" check --all || status=$?
+            # Pinned revisions predate the glippy floor and commit no
+            # baselines, so each module starts from a fresh one.
+            "${RUNNER_TEMP}/golib" lint baseline --all || status=$?
+            if [[ "${status}" -eq 0 ]]; then
+              "${RUNNER_TEMP}/golib" check --all || status=$?
+            fi
             exit "${status}"
           } 2>&1 | tee "${RUNNER_TEMP}/shared.log"
           status=${PIPESTATUS[0]}

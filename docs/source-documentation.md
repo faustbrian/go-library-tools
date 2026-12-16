@@ -42,10 +42,9 @@ still require the repository's API and manual review. Shared grouped-value
 comments and grouped field names are supported; embedded members inherit type
 documentation. Test and fixture declarations are not mistaken for public APIs,
 nor are external `_test` namespaces required to have package documentation.
-`Deprecated:` must begin its own paragraph and contain guidance. Existing vet,
-Staticcheck and strict lint retain their own applicable checks, including
-sentence punctuation; this audit does not score prose or require internal
-declaration comments.
+`Deprecated:` must begin its own paragraph and contain guidance. Existing vet
+and the glippy lint floor retain their own applicable checks; this audit does
+not score prose or require internal declaration comments.
 
 TODO/FIXME/HACK debt must have an issue reference or enough owner and trigger
 context under repository policy. The audit recognizes issue references and
