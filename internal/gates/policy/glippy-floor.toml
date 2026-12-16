@@ -49,6 +49,17 @@ ineffective-assignment = "error"
 nil-flow = "error"
 # unused.
 unused-identifier = "error"
+# Context and process lifecycle. A library should take its caller's context
+# and return errors; roots, detached contexts and process termination belong
+# in entrypoints. The floor has no entrypoint list, so each approved site
+# carries its own //glippy:ignore with a reason. "warn" still fails under the
+# floor's default fail-on, so existing findings live in the module baseline
+# and new ones fail.
+"context/no-background" = "warn"
+"context/no-stored-context" = "warn"
+"lifecycle/no-process-control" = "warn"
+"http/no-default-client" = "warn"
+"http/client-timeout" = "warn"
 # Staticcheck's default checks, as glippy's staticcheck parity mapping
 # selects them.
 append-no-values = "error"

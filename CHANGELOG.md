@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- The glippy lint floor adds `context/no-background`,
+  `context/no-stored-context`, `lifecycle/no-process-control`,
+  `http/no-default-client` and `http/client-timeout` at `warn`. The floor
+  keeps glippy's default `fail-on`, so these findings fail like the other
+  floor rules: a module that pins this release must regenerate its baseline
+  with `golib lint baseline`, which takes in the existing findings, and new
+  findings of these rules then fail `golib check`. Approve a deliberate
+  context root, detached context or process exit in place with a
+  `//glippy:ignore <rule> -- <reason>` and regenerate the baseline in the
+  same change.
+
 ## 2.10.0 - 2026-12-16
 
 Recorded as a prepared release candidate on this date; public availability
