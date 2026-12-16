@@ -78,11 +78,11 @@ well as the full gate. Pull-request and main-push runs (`--base-sha
 credential added in any of those commits fails even when a later commit
 removes it, plus the current contents of the changed paths; findings older
 than the base do not block an unrelated change. Full history and the full
-current tree are scanned by `golib secrets check` without `--base-sha`,
-release dry-runs, the full `golib check` gate, and scheduled or
-manual runs. A pull-request run with a missing or malformed base fails before
-scanning, and an unknown or non-ancestor base fails instead of narrowing the
-scan. Only the full
+current tree are scanned by `golib secrets check` without `--base-sha`, and,
+for security-enabled modules, by release dry-runs, the full `golib check`
+gate, and scheduled or manual runs. A pull-request run with a missing or
+malformed base fails before scanning, and an unknown or non-ancestor base
+fails instead of narrowing the scan. Only the full
 gate adds SBOM generator validation. Repository-owned `.gitleaksignore` files
 are rejected before execution,
 and inline `gitleaks:allow` directives are ignored by both scans. Source-level

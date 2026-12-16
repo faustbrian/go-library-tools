@@ -76,7 +76,7 @@ jobs:
       - id: scope
         name: Select proportional assurance tier
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
           EVENT_NAME: ${{ github.event_name }}
           RELEASE_DRY_RUN: ${{ inputs.release_dry_run }}
         run: |
@@ -224,7 +224,7 @@ jobs:
         env:
           RELEASE_DRY_RUN: ${{ inputs.release_dry_run }}
           RELEASE_MODULE: ${{ inputs.release_module }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
           EVENT_NAME: ${{ github.event_name }}
           RUNTIME: ${{ steps.scope.outputs.runtime }}
         run: |
@@ -404,7 +404,7 @@ jobs:
       - name: Scan metadata-only changes for secrets
         if: needs.prepare.outputs.runtime == 'false'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
@@ -544,7 +544,7 @@ jobs:
         env:
           MODULE_MATRIX: ${{ needs.prepare.outputs.matrix }}
           EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
         run: |
           set -euo pipefail
           golib_help="$(golib --help)"

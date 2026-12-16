@@ -65,7 +65,7 @@ jobs:
         id: scope
         name: Select proportional assurance tier
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
@@ -107,7 +107,7 @@ jobs:
       - name: Run fast local CI
         env:
           GOLIB_CHANGE_EVENT: ${{ github.event_name }}
-          GOLIB_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GOLIB_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
           GOLIB_RUNTIME_REQUIRED: ${{ steps.scope.outputs.runtime }}
         run: |
           set -euo pipefail
@@ -122,7 +122,7 @@ jobs:
         run: PYTHONDONTWRITEBYTECODE=1 python3 .github/scripts/test-observe-runner.py
       - name: Verify finite workflow traversal regressions when affected
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
         run: |
           set -euo pipefail
           if [[ -n "${BASE_SHA}" ]] && git cat-file -e "${BASE_SHA}^{commit}" &&
@@ -191,7 +191,7 @@ jobs:
           git diff --exit-code -- "${original}"
       - name: Verify finite process termination regression when affected
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
         run: |
           set -euo pipefail
           if [[ -n "${BASE_SHA}" ]] && git cat-file -e "${BASE_SHA}^{commit}" &&
@@ -248,7 +248,7 @@ jobs:
           git diff --exit-code -- "${original}"
       - name: Verify historical public tool identities when affected
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
         run: |
           set -euo pipefail
           if [[ -n "${BASE_SHA}" ]] && git cat-file -e "${BASE_SHA}^{commit}" &&
@@ -268,7 +268,7 @@ jobs:
               -run '^TestHistoricalAPIDiffPolicyPinnedScannerHosted$' -count=1 -timeout=15m
       - name: Verify pinned gosec package selection when affected
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
         run: |
           set -euo pipefail
           if [[ -n "${BASE_SHA}" ]] && git cat-file -e "${BASE_SHA}^{commit}" &&
@@ -287,7 +287,7 @@ jobs:
               -run '^TestGosecSelectedPackagesHosted$' -count=1 -timeout=15m
       - name: Run mutation verifier behavior when affected
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
         run: |
           set -euo pipefail
           if [[ -n "${BASE_SHA}" ]] && git cat-file -e "${BASE_SHA}^{commit}" &&
@@ -304,7 +304,7 @@ jobs:
 
       - name: Verify public metadata and fixture finding retention when affected
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
           GOLIB_GITLEAKS_INTEGRATION: '1'
           GOENV: 'off'
           GOWORK: 'off'
@@ -362,7 +362,7 @@ jobs:
       - name: Detect compatibility-set publication and consumer changes
         id: scope
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
         run: |
           set -euo pipefail
           task="$(mktemp -d "${RUNNER_TEMP}/golib-compatibility-scope.XXXXXX")"

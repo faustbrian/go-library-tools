@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // Pull requests and pushes scan only base..head; schedules and manual runs keep
@@ -23,6 +25,7 @@ func TestReusableChangedMetadataSecretsRoutesEventAndRejectsOldTool(t *testing.T
 		{"workflow_dispatch", false, true, "secrets check"},
 		{"pull_request", false, false, ""},
 		{"pull_request missing base", true, false, ""},
+		{"pull_request malformed base", true, false, ""},
 	} {
 		t.Run(scenario.event+map[bool]string{true: " capable", false: " legacy"}[scenario.capable], func(t *testing.T) {
 			task := t.TempDir()
@@ -44,6 +47,9 @@ fi
 			if trimmed, missing := strings.CutSuffix(event, " missing base"); missing {
 				event, base = trimmed, ""
 			}
+			if trimmed, malformed := strings.CutSuffix(event, " malformed base"); malformed {
+				event, base = trimmed, "HEAD"
+			}
 			command.Env = append(os.Environ(), "PATH="+task+string(os.PathListSeparator)+os.Getenv("PATH"), "EVENT_NAME="+event, "BASE_SHA="+base, "CAPABLE="+capable, "CHECK_LOG="+log)
 			output, err := command.CombinedOutput()
 			if (err == nil) != scenario.wantSuccess {
@@ -58,5 +64,36 @@ fi
 				t.Fatalf("scan invocation=%q error=%v", data, readErr)
 			}
 		})
+	}
+}
+
+// A pull request must take its base only from pull_request.base.sha: falling
+// back to event.before would substitute the previous PR head, pass the format
+// and ancestor guards, and silently narrow the changed-secret scan.
+func TestWorkflowComparisonBaseIsSelectedPerEvent(t *testing.T) {
+	const want = "${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}"
+	for _, file := range []string{".github/workflows/library-ci.yml", ".github/workflows/ci.yml"} {
+		var workflow workflowDocument
+		if err := yaml.Unmarshal([]byte(readProjectFile(t, file)), &workflow); err != nil {
+			t.Fatal(err)
+		}
+		bases := 0
+		for jobName, job := range workflow.Jobs {
+			for _, step := range job.Steps {
+				for _, name := range []string{"BASE_SHA", "GOLIB_BASE_SHA"} {
+					value, exists := step.Env[name]
+					if !exists {
+						continue
+					}
+					bases++
+					if value != want {
+						t.Errorf("%s %s / %q %s = %q", file, jobName, step.Name, name, value)
+					}
+				}
+			}
+		}
+		if bases == 0 {
+			t.Fatalf("%s selects no comparison base", file)
+		}
 	}
 }

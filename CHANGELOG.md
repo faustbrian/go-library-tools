@@ -8,9 +8,11 @@ All notable changes to this project are documented in this file.
 
 - Fail a pull-request run of the reusable `library-ci.yml` workflow or
   `make local-ci` before any secret scan when its base is missing or not a
-  full commit SHA. Pull requests and main pushes keep scanning only the
-  base-to-head commits and changed paths; full-history secret scans run in
-  scheduled, manual and release dry-run checks. See
+  full commit SHA. A pull request takes its base only from the pull
+  request, never from the push `before` commit, so a missing base fails
+  instead of narrowing the scan. Pull requests and main pushes keep
+  scanning only the base-to-head commits and changed paths; full-history
+  secret scans run in scheduled, manual and release dry-run checks. See
   [Security](docs/security.md).
 
 - Run glippy as the lint floor in place of golangci-lint, NilAway and
