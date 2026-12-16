@@ -107,10 +107,38 @@
       "count": 1
     },
     {
+      "rule_id": "nil-flow",
+      "path": "internal/cohesion/aggregate_internal_test.go",
+      "message_key": "nil-map-write",
+      "source_fingerprint": "d28fdb581e0cf0459744b5e519c36b5493487fdcd8009afbd2982366655b0411",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "internal/cohesion/check_test.go",
+      "message_key": "nil-map-write",
+      "source_fingerprint": "c02d69a6466cbb7686dd7553c128a3024d1de51fae0678ca1c12cff5617b418a",
+      "count": 1
+    },
+    {
       "rule_id": "redundant-bool-comparison",
       "path": "internal/cohesion/cohesion_internal_test.go",
       "message_key": "omit-comparison",
       "source_fingerprint": "21cbb2c32ee0dc8c2b4d2282d38b7373bb2771eb87979bc22b1afb94ca81da47",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "internal/cohesion/schema_contract_test.go",
+      "message_key": "nil-map-write",
+      "source_fingerprint": "8b4e3305faf4cd1770ac379c4aac99d8ee41850e75b5e9b237a9ec4dec26a54b",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "internal/cohesion/source_lock_internal_test.go",
+      "message_key": "nil-map-write",
+      "source_fingerprint": "ceb57d55754ad6d59b959ba5a4ee0e12674c0930a5335debcde16dbbaa6d635f",
       "count": 1
     },
     {
@@ -132,6 +160,13 @@
       "path": "internal/gates/fuzz_smoke.go",
       "message_key": "nil-field-access",
       "source_fingerprint": "025f588b8e60ba6ed7fa2f943d220e693d475bcb0ffb5cee3fb8f44b15885a2b",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "internal/gates/gosec_projection_limits_internal_test.go",
+      "message_key": "nil-map-write",
+      "source_fingerprint": "2a13ae75268477ed9e02cc8218875c009f7b053278295a26def22fcf6773337b",
       "count": 1
     },
     {
@@ -161,6 +196,13 @@
       "message_key": "nil-method-call",
       "source_fingerprint": "57bd61403c249f8d5168c000b8e2d2d4a4a105c5b71e82ff1d61038df18c268f",
       "count": 2
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "internal/mutation/bootstrap_internal_test.go",
+      "message_key": "nil-map-write",
+      "source_fingerprint": "19f215c0030f34a86c41d280ce0bfc09ba9fca194eb5e2e79c6c6fa46935ddeb",
+      "count": 1
     },
     {
       "rule_id": "nil-flow",

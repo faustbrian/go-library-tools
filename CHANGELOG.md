@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Pin glippy v1.14.0 for the lint floor. `nil-flow` now reports a map or
+  pointer that `json.Unmarshal` or `(*json.Decoder).Decode` may leave nil for
+  a JSON `null` when it is written or dereferenced, so a module that decodes
+  into a map and then writes to it can gain findings; regenerate its baseline
+  with `golib lint baseline`. `golib lint baseline` no longer runs the floor
+  again after generating: glippy v1.14.0 itself refuses to write a baseline
+  when a package does not load or type-check, and that refusal fails the
+  module. See [Verification](docs/verification.md#lint-floor).
+
 - Stop running gitleaks' `generic-api-key` detector on Markdown files and test
   fixtures (`*_test.go` and anything under `testdata/`). It caused most
   secrets-gate false positives on checksums, digests and public examples.

@@ -219,8 +219,8 @@ Each lint-enabled module commits a shrink-only baseline,
 `.glippy-baseline.json`, in its module directory. Findings the baseline lists
 pass; a new finding fails, and a fixed finding fails as a stale entry until the
 baseline is generated again. `golib lint baseline [--all|--module <directory>]`
-writes the baselines from the current findings and runs the floor against
-each fresh one, and `golib upgrade apply` switches on every module's `lint`
+writes the baselines from the current findings and fails, writing nothing,
+for a module whose packages do not all load, and `golib upgrade apply` switches on every module's `lint`
 gate and writes every baseline with the release it pins. A missing baseline is
 a tool failure, not an empty one.
 

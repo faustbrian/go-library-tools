@@ -162,8 +162,6 @@ func TestLintBaselinesGenerateEachLintEnabledModuleWithOneBuild(t *testing.T) {
 			generated = append(generated, "download "+command.Dir)
 		case slices.Equal(command.Args[2:], []string{"--generate-baseline=" + lintBaselineFile, "./..."}):
 			generated = append(generated, "generate "+command.Dir)
-		case slices.Equal(command.Args[2:], []string{"--reporter=text", "--color=never", "./..."}):
-			generated = append(generated, "verify "+command.Dir)
 		default:
 			t.Fatalf("unexpected command %q", command.Args)
 		}
@@ -178,7 +176,7 @@ func TestLintBaselinesGenerateEachLintEnabledModuleWithOneBuild(t *testing.T) {
 		t.Fatalf("LintBaselines() error = %v", err)
 	}
 	nested := filepath.Join(root, "nested")
-	want := []string{"download " + root, "generate " + root, "download " + root, "verify " + root, "download " + nested, "generate " + nested, "download " + nested, "verify " + nested}
+	want := []string{"download " + root, "generate " + root, "download " + nested, "generate " + nested}
 	if builds != 1 || !slices.Equal(generated, want) {
 		t.Fatalf("builds = %d, generated = %q", builds, generated)
 	}
@@ -187,11 +185,11 @@ func TestLintBaselinesGenerateEachLintEnabledModuleWithOneBuild(t *testing.T) {
 	}
 }
 
-// glippy writes a baseline even when packages did not load, so a fresh
-// baseline the floor then rejects must fail instead of being committed.
-func TestLintBaselinesRejectABaselineTheFloorDoesNotPass(t *testing.T) {
+// glippy refuses to write a baseline when a package does not load, exiting 2;
+// that refusal must fail the module instead of being reported as written.
+func TestLintBaselinesFailWhenGenerationIsRefused(t *testing.T) {
 	executor := workspaceExecutor{directory: t.TempDir(), run: func(_ context.Context, command Command) error {
-		if slices.Contains(command.Args, "--reporter=text") {
+		if slices.Contains(command.Args, "--generate-baseline="+lintBaselineFile) {
 			return errors.New("exit status 2")
 		}
 		return nil
@@ -199,7 +197,7 @@ func TestLintBaselinesRejectABaselineTheFloorDoesNotPass(t *testing.T) {
 	runner := Runner{Root: t.TempDir(), Executor: executor, Catalog: inventory.Inventory{Modules: []inventory.Module{
 		{Directory: ".", ModulePath: "example.com/target", Gates: map[string]bool{"lint": true}},
 	}}}
-	if err := runner.LintBaselines(t.Context(), []string{"."}); err == nil || !strings.Contains(err.Error(), ". lint-baseline: fresh baseline does not pass the floor: exit status 2") {
+	if err := runner.LintBaselines(t.Context(), []string{"."}); err == nil || !strings.Contains(err.Error(), ". lint-baseline: exit status 2") {
 		t.Fatalf("LintBaselines() error = %v", err)
 	}
 }
