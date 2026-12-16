@@ -100,6 +100,8 @@ type gitleaksSources struct {
 	ignoreRoot string
 	// template is an empty Git template directory for the snapshot and scanner.
 	template string
+	// home is an empty HOME and XDG_CONFIG_HOME for the scanner.
+	home string
 }
 
 func (runner Runner) createGitleaksSources(ctx context.Context) (gitleaksSources, func() error, error) {
@@ -148,7 +150,7 @@ func (runner Runner) createGitleaksSourcesWithFiles(ctx context.Context, files g
 	sources := gitleaksSources{
 		root: root, history: filepath.Join(root, "history"),
 		current: filepath.Join(root, "current"), ignoreRoot: filepath.Join(root, "ignore"),
-		template: filepath.Join(root, "template"),
+		template: filepath.Join(root, "template"), home: filepath.Join(root, "home"),
 	}
 	historyBundle := filepath.Join(root, "history.bundle")
 	if err := files.mkdir(sources.ignoreRoot, 0o700); err != nil {
@@ -156,6 +158,9 @@ func (runner Runner) createGitleaksSourcesWithFiles(ctx context.Context, files g
 	}
 	if err := files.mkdir(sources.template, 0o700); err != nil {
 		return gitleaksSources{}, nil, errors.Join(sourceCommandError{class: "create gitleaks template directory", cause: err}, cleanup())
+	}
+	if err := files.mkdir(sources.home, 0o700); err != nil {
+		return gitleaksSources{}, nil, errors.Join(sourceCommandError{class: "create gitleaks home directory", cause: err}, cleanup())
 	}
 	// #nosec G304 -- this exact bundle path is beneath the freshly created task-owned source root
 	bundle, err := files.openFile(historyBundle, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)

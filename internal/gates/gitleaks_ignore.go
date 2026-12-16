@@ -192,21 +192,21 @@ func (runner Runner) SecretFingerprints(ctx context.Context) error {
 		return runner.withCompilerTool(ctx, gitleaksCompilerTool, func(binary string) error {
 			stdout := &gitleaksFingerprintOutput{}
 			stdout.limit = maximumSecurityProcessOutput
-			stderr := &boundedProcessOutput{limit: maximumSecurityProcessOutput, terminalLine: "exit status 42"}
+			stderr := &boundedProcessOutput{limit: maximumSecurityProcessOutput}
 			defer func() { clear(stdout.data.Bytes()); stdout.data.Reset() }()
 			scannerEnvironment := map[string]string{"GOWORK": "off"}
 			maps.Copy(scannerEnvironment, environment)
 			runErr := runner.Executor.Run(ctx, Command{
 				cacheClass: verifierCache, Name: binary, Args: args,
-				Dir: directory, Env: scannerEnvironment, boundedScanner: true, Stdout: stdout, Stderr: stderr,
+				Dir: directory, Env: scannerEnvironment, boundedScanner: true, isolatedGit: true, Stdout: stdout, Stderr: stderr,
 			})
 			if stdout.didOverflow() || stderr.didOverflow() {
 				return fmt.Errorf("%s: gitleaks fingerprint output exceeded %d bytes", stage, maximumSecurityProcessOutput)
 			}
-			// A built scanner reports findings through its own exit status.
+			// Only the built scanner's typed exit status 42 means findings.
 			var status interface{ ExitCode() int }
 			findings := errors.As(runErr, &status) && status.ExitCode() == 42
-			if runErr != nil && (ctx.Err() != nil || (!findings && !stderr.matchedTerminalLine())) {
+			if runErr != nil && (ctx.Err() != nil || !findings) {
 				return errors.Join(fmt.Errorf("%s: gitleaks fingerprint scan failed", stage), ctx.Err())
 			}
 			for _, line := range strings.Split(stdout.data.String(), "\n") {

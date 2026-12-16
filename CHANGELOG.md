@@ -43,13 +43,17 @@ All notable changes to this project are documented in this file.
   security-enabled modules, full-history secret scans run in scheduled,
   manual and release dry-run checks. See [Security](docs/security.md).
 - Build the pinned gitleaks scanner once with the caller's environment and
-  run it isolated from personal and system Git configuration, system
-  attributes, `GIT_DIFF_OPTS` and init templates, with the history snapshot
-  created from an empty template. Local history scans therefore ignore
-  personal and system Git configuration and attributes that could drop
-  findings, the root commit or commit attribution, while the scanner's
-  module download keeps the caller's proxy and certificate configuration.
-  Explicit log options for the patch format remain as defence in depth.
+  run it isolated from the caller's Git setup: inherited `GIT_*` variables
+  are dropped, `HOME` and `XDG_CONFIG_HOME` point at an empty directory,
+  and personal, system and command-scope configuration, system and XDG
+  default attributes, `GIT_DIFF_OPTS` and init templates are disabled. The
+  history snapshot is created from an empty template. A local scan
+  therefore ignores personal and system Git configuration, attributes,
+  templates and command-scope configuration that could drop findings, the
+  root commit or commit attribution, while the scanner's module download
+  keeps the caller's proxy and certificate configuration. Only the
+  scanner's typed exit status 42 classifies findings. Explicit log options
+  for the patch format remain as defence in depth.
 
 ### Fixed
 

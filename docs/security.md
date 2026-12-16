@@ -133,16 +133,22 @@ non-empty, so fingerprints do not enter shared logs.
 The pinned gitleaks scanner is built once per scan with the caller's
 environment, so its module download keeps the caller's proxy, certificate and
 URL rewrite configuration. The built scanner then runs, in both scan modes, in
-the gate and in this mode, isolated from the caller's Git setup: personal and
-system configuration (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`),
-system attributes (`GIT_ATTR_NOSYSTEM=1`), `GIT_DIFF_OPTS` and init templates
-(`GIT_TEMPLATE_DIR` set to an empty task-owned directory). The history snapshot
-is created from that same empty template, so it carries no copied config or
-attributes. Local history scans therefore ignore personal and system Git
-configuration and attributes, such as log formats, `log.showRoot`,
-`core.bigFileThreshold` or an attributes file marking paths `-diff`. The
-history scan also keeps explicit log options for its patch format as defence
-in depth. glippy's `nil-flow` rule runs as a
+the gate and in this mode, isolated from the caller's Git setup: every
+inherited `GIT_*` variable (such as `GIT_DIR`, `GIT_ATTR_SOURCE` or
+command-scope `GIT_CONFIG_*` entries) is dropped; `HOME` and
+`XDG_CONFIG_HOME` point at an empty task-owned directory; personal and system
+configuration are disabled (`GIT_CONFIG_GLOBAL=/dev/null`,
+`GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_COUNT=0`, empty `GIT_CONFIG_PARAMETERS`);
+system attributes are disabled (`GIT_ATTR_NOSYSTEM=1`); `GIT_DIFF_OPTS` is
+empty; and `GIT_TEMPLATE_DIR` is an empty task-owned directory. The history
+snapshot is created from that same empty template, so it carries no copied
+config or attributes. A local scan therefore ignores personal and system Git
+configuration, attributes (including the XDG default
+`~/.config/git/attributes`), templates and command-scope configuration, such
+as log formats, `log.showRoot`, `core.bigFileThreshold` or an attributes file
+marking paths `-diff`. Only the scanner's typed exit status 42 classifies
+findings. The history scan also keeps explicit log options for its patch
+format as defence in depth. glippy's `nil-flow` rule runs as a
 blocking part of the [lint floor](verification.md#lint-floor).
 Owned Gosec execution clears `GOSEC_AI_PROVIDER`, `GOSEC_AI_API_KEY` and
 `GOSEC_AI_BASE_URL` in its child environment so inherited optional AI settings
