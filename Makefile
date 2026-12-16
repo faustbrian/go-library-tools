@@ -21,6 +21,8 @@ endef
 
 run_go = $(call with_go_task,go $(1))
 run_golib = $(call with_go_task,mkdir -m 700 "$$task/verifier-cache" "$$task/verifier-mod" "$$task/verifier-tmp"; export GOLIB_TASK_CACHE_ROOT="$$task"; go build -o "$$task/golib" ./cmd/golib; $(1))
+# Pull-request runs scan only base..HEAD history and need an immutable base.
+pull_request_base = if [[ "$${GOLIB_CHANGE_EVENT:-}" == pull_request && ! "$${GOLIB_BASE_SHA:-}" =~ ^[0-9a-f]{40}$$ ]]; then echo 'pull request CI requires an immutable base commit' >&2; exit 1; fi
 metadata_contract = "$$task/golib" source-docs check --json; "$$task/golib" config validate; "$$task/golib" repository check; "$$task/golib" cohesion check; "$$task/golib" workflows check; "$$task/golib" security validate --directory docs/ecosystem/security; "$$task/golib" skill check --catalog docs/ecosystem/current/catalog-consumer.json --output skills/using-golib
 
 build:
@@ -81,7 +83,7 @@ local-check:
 	$(call run_golib,"$$task/golib" source-docs check --json; "$$task/golib" config validate; "$$task/golib" repository check; "$$task/golib" cohesion check; "$$task/golib" workflows check)
 
 local-ci:
-	$(call run_golib,$(metadata_contract); arguments=(check --local); if [[ "$${GOLIB_CHANGE_EVENT:-}" == pull_request || "$${GOLIB_CHANGE_EVENT:-}" == push || -n "$${GOLIB_BASE_SHA:-}" ]]; then arguments+=(--base-sha "$${GOLIB_BASE_SHA:-}"); fi; "$$task/golib" "$${arguments[@]}")
+	$(call run_golib,$(pull_request_base); $(metadata_contract); arguments=(check --local); if [[ "$${GOLIB_CHANGE_EVENT:-}" == pull_request || "$${GOLIB_CHANGE_EVENT:-}" == push || -n "$${GOLIB_BASE_SHA:-}" ]]; then arguments+=(--base-sha "$${GOLIB_BASE_SHA:-}"); fi; "$$task/golib" "$${arguments[@]}")
 
 metadata-ci:
 	$(call run_golib,[[ "$${GOLIB_BASE_SHA:-}" =~ ^[0-9a-f]{40}$$ ]] || { echo 'metadata CI requires an immutable base commit' >&2; exit 1; }; $(metadata_contract); "$$task/golib" docs check --local; "$$task/golib" secrets check --base-sha "$${GOLIB_BASE_SHA}")

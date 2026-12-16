@@ -15,6 +15,15 @@ All notable changes to this project are documented in this file.
   rule, which is removed together with the 16 exact allowlist entries the
   new scope made redundant. See [Security](docs/security.md).
 
+- Fail a pull-request run of the reusable `library-ci.yml` workflow or
+  `make local-ci` before any secret scan when its base is missing or not a
+  full commit SHA. A pull request takes its base only from the pull
+  request, never from the push `before` commit, so a missing base fails
+  instead of narrowing the scan. Pull requests and main pushes keep
+  scanning only the base-to-head commits and changed paths; for
+  security-enabled modules, full-history secret scans run in scheduled,
+  manual and release dry-run checks. See [Security](docs/security.md).
+
 ### Fixed
 
 - New decision-digest changelog lines no longer need a secrets-policy edit or
