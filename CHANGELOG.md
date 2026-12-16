@@ -7,8 +7,8 @@ All notable changes to this project are documented in this file.
 ### Changed
 
 - Shard library-ci's `Quality / selected modules` job. It now runs one
-  matrix job per group of at most eight selected modules, so a repository
-  with many modules finishes within the 30-minute job limit. A selection of
+  matrix job per group of at most eight selected modules, so each job's
+  share of a repository with many modules is bounded. A selection of
   eight or fewer modules keeps the single job and its
   `evidence-selected-modules` artifact; larger selections name each job and
   artifact by shard. Required still fails when any shard fails, is cancelled
