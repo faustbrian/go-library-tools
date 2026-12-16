@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- Stop running gitleaks' `generic-api-key` detector on Markdown files and test
+  fixtures (`*_test.go` and anything under `testdata/`). It caused most
+  secrets-gate false positives on checksums, digests and public examples.
+  Provider-specific detectors such as `github-pat`, AWS and Stripe still scan
+  those files, and `generic-api-key` still scans source and configuration.
+  The 20 exact allowlist entries this made redundant, including the
+  `CHANGELOG.md` decision-digest records, are removed. See
+  [Security](docs/security.md).
+
 ## 2.9.0 - 2026-12-16
 
 Recorded as a prepared release candidate on this date; public availability

@@ -95,19 +95,31 @@ Historical `runner.go` source allowances remain because moving current data
 does not erase old Git source. Installed verifiers still carry compiled policy:
 data updates require a qualified Tools binary release, not a consumer override
 or automatic fleet migration.
+The `generic-api-key` detector does not run on Markdown files (`*.md` at any
+depth) or test fixtures (`*_test.go` files and anything under a `testdata/`
+directory). It fires on any high-entropy value near words such as API, AUTH,
+SECRET or TOKEN, which in documentation, changelogs and fixtures are almost
+always checksums, digests and public specification examples. This is a
+deliberate, scoped path exclusion of that one detector: every provider-specific
+detector, such as `github-pat`, AWS, Stripe, `jwt` and `private-key`, still
+scans these files in history and the current tree, and `generic-api-key`
+still scans production source, configuration and every other path. Names that
+only resemble the scope, such as `CHANGELOG.md.bak`, `docs.mdx` or
+`mytestdata/`, remain in scope. Owner: library maintainer; review when the
+pinned scanner's path or rule-allowlist semantics change.
 Identity source exceptions require `generic-api-key`, the exact owning path
-and enumerated public content: a cursor fixture ID, deterministic delivery
-retry inputs, operation/event identifiers, or complete prose lines. The six
-historical `http/catalog.json` API digests are exact match-target exceptions,
-not whole-line exceptions: unrelated credentials on the same catalog line
-remain scanned. Identity's historical
+and enumerated public content: operation/event identifiers or complete prose
+lines. The six historical `http/catalog.json` API digests are exact
+match-target exceptions, not whole-line exceptions: unrelated credentials on
+the same catalog line remain scanned. Identity's historical
 [`scripts/generate-http-catalog.rb`](https://github.com/faustbrian/go-identity/blob/dfb0e2cb2efc284865d8269506a602d465f36e16/scripts/generate-http-catalog.rb#L36)
 assigns these metadata fields from `Digest::SHA256.file(api).hexdigest`;
 the unavailable historical API preimages were not regenerated. The source
 regression covers both history and current-tree scans, changed values,
 same-line credentials and identical content at different paths. Owner:
 library maintainer; review when these source facts or pinned scanner framing
-changes. No detector, path or commit is excluded wholesale.
+changes. Apart from the Markdown and test-fixture scope above, no detector,
+path or commit is excluded wholesale.
 The historical public-tool-identity exception for root `Makefile` and exact
 `.golib/package.mk` is restricted to `generic-api-key` findings on complete
 `APIDIFF_VERSION` assignments using `:=` or `?=` with the public version form
@@ -130,43 +142,6 @@ streams and the same cancellation owner as scanners. Empty, failed, malformed,
 duplicate or out-of-module selections fail closed. At most 4096 directories,
 4096 bytes per argument and 128 KiB of package arguments are admitted. No
 scanner rules or source suppression requirements change.
-The Authentication metadata exceptions require the generic-api-key detector,
-the exact root `CHANGELOG.md` or `jwt/specification/README.md` path, and an
-exact enumerated line. The 16 deduplicated AUTH decision-ID/SHA-256 lines are
-registered in both immutable decision histories at Authentication commits
-`0062d0a8c92135e6020522db36d361f7ca9e3b5d` and
-`2931094d5e905565e52f0be9cada6b009a147939`. The single JWT-DEC-004 table row
-at the first commit names public RFC authorities and real executable tests;
-its comma-separated test names are not a credential assignment. Only the
-scanner's optional single leading newline is accepted. Other detectors,
-paths, changed metadata and adjacent assignments remain eligible for scanning.
-Owner: library maintainer; review when the public source facts or pinned
-scanner framing changes. These exceptions do not waive any historical gate
-failure or claim a completed Authentication qualification.
-
-The centrally owned generic-api-key exception for JSONAPI decision metadata
-matches only 23 exact decision-ID/SHA-256 lines in root `CHANGELOG.md`.
-The optional single leading newline accommodates Gitleaks v8.30.1's line
-framing; no arbitrary whitespace or surrounding content is admitted.
-Each checksum was independently recomputed from the decision register at
-`4d52a36a5b76853597bcf85506f3c4ba2b8a1262` or
-`ad9dda2d359e7474b25abe59909818cc68686bf9` and matched its decision history.
-These public checksums are not credentials. The shared exception is content
-bound, not repository or commit bound: an identical public line is recognized
-elsewhere, but another ID, checksum, path, surrounding text, rule or credential
-assignment remains scanned. Owner: library maintainer; review condition:
-changed decision provenance, scanner matching semantics or exception scope.
-The OpenAPI metadata exception likewise requires the generic-api-key detector,
-root `CHANGELOG.md`, and one of 15 exact public decision-ID/SHA-256 lines.
-Their checksums were independently recomputed from decision registers at
-`09771cf1e03bbdb684cca77785cbc7ee1ee2e9a1`,
-`92dcffd42c0dbd6d27c526e5cf33ea7f9b8591f1` and
-`bd1a4c20ab9ad20e9c76b5410413d113f15fc3e8` and matched their history.
-Only the scanner's optional leading newline is admitted. Changed pairs,
-paths, surrounding text, credential assignments and other detectors remain
-findings. Owner and review conditions are the same as for JSONAPI metadata;
-this classification does not waive other findings in OpenAPI history.
-
 The imported GitHub REST API specification exception is limited to 27 exact
 public source-line/detector tuples at
 `specification/independent/github-rest-api/api.github.com.2022-11-28.json`.
@@ -261,16 +236,7 @@ run untrusted pull-request code with secrets or write-capable credentials.
 
 ### Immutable public Password and GitHub metadata
 
-The same exact-detector/path/line policy recognizes the independently generated
-Webhook v1 test-key and canonical-message records, including the scanner's
-decoded canonical-message lines, at
-`testdata/vectors/v1.json`. Its Python standard-library generator at
-`525998a52d79a0ddc8827719a9f759e418f98674` matches the current generator, and
-the checked fixture reproduces exactly. These are public test inputs, not
-application signing credentials. The allowance does not cover other keys or
-future vector versions.
-
-The scanner also recognizes the two complete historical public decoded-pattern
+The scanner recognizes the two complete historical public decoded-pattern
 source lines at `internal/gates/runner.go` under the same detector restriction.
 This preserves immutable Git history without exempting other policy source,
 changed lines or neighboring credential assignments. New source literals are
@@ -285,10 +251,7 @@ does not approve the candidate cryptographic backend or remove its documented
 experimental production blockers.
 
 The central policy recognizes only complete public lines at their exact paths
-and the `generic-api-key` detector. Password decision records were independently
-recomputed from the decision registers at commits
-`481f9392d0abeed878e7379cb0732b8a4521ceae` and
-`828d92419da8ef8bfe558e0fab21b4913a8a0f6b`. Its historical
+and the `generic-api-key` detector. Its historical Password
 `tools/versions.env` allowance covers one exact APIDIFF module identity from
 `c79001812c419c28b2445cc23ae1bd3985b7b6c7`, not arbitrary version-shaped
 assignments or that entire file.

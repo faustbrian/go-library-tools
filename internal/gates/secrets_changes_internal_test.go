@@ -187,7 +187,8 @@ func TestChangedSecretsPinnedScannerRetainsFindings(t *testing.T) {
 	if err := runner.SecretsChanges(t.Context(), base); err != nil {
 		t.Fatal("unchanged old credential was rescanned")
 	}
-	write("README.md", "api_key="+credential+"\n")
+	// generic-api-key does not run on Markdown, so use a provider token here.
+	write("README.md", strings.Join([]string{"gh", "p_", "A1b2C3d4E5f6", "G7h8I9j0K1l2", "M3n4O5p6Q7r8"}, "")+"\n")
 	if err := runner.SecretsChanges(t.Context(), base); err == nil || !strings.Contains(err.Error(), "secrets-current-tree") || !strings.Contains(err.Error(), "secret-findings") {
 		t.Fatal("changed documentation contents escaped the current-file scan")
 	}
