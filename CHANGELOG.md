@@ -25,6 +25,80 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Remove every repository-specific exception from the central secrets
+  policy, which now holds only the `generic-api-key` scope, the CI tooling
+  checkout exclusion and the historical apidiff tool-version identities
+  every repository shares. Repositories carry their own reviewed false
+  positives as exact fingerprints in a root `.gitleaksignore`; a
+  repository that relied on a central exception fails the secrets gate
+  until it adds those entries. The pinned-scanner tests for the removed
+  exceptions are deleted. See [Security](docs/security.md).
+- Build the pinned gitleaks scanner once with the caller's environment and
+  run it isolated from the caller's Git setup: inherited `GIT_*` variables
+  are dropped, `HOME` and `XDG_CONFIG_HOME` point at an empty directory,
+  and personal, system and command-scope configuration, system and XDG
+  default attributes, `GIT_DIFF_OPTS` and init templates are disabled. The
+  history snapshot is created from an empty template, and its own init,
+  fetch and object checks run with the same configuration isolation; the
+  history inventory and bundle that read the caller's repository keep the
+  caller's Git environment and report an untrusted-ownership refusal with
+  a fixed message. A local scan therefore ignores personal and system Git
+  configuration, attributes, templates and command-scope configuration
+  that could drop findings, the root commit or commit attribution, while
+  the scanner's module download keeps the caller's proxy and certificate
+  configuration. Only the scanner's typed exit status 42 classifies
+  findings. Explicit log options for the patch format remain as defence in
+  depth.
+
+## 2.11.0 - 2026-12-16
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.11.0 tag and release.
+
+### Changed
+
+- Shard library-ci's `Quality / selected modules` job. It now runs one
+  matrix job per group of at most eight selected modules, so each job's
+  share of a repository with many modules is bounded. A selection of
+  eight or fewer modules keeps the single job and its
+  `evidence-selected-modules` artifact; larger selections name each job and
+  artifact by shard. Required still fails when any shard fails, is cancelled
+  or is missing, and the release rehearsal runs once, in the first shard. The
+  local-test budget and the fuzz smoke candidate and target limits now apply
+  per shard. On metadata-only changes the skipped quality check shows the
+  unexpanded name `${{ matrix.shard.name }}`, so branch protection should
+  keep requiring only `Required`. See
+  [Workflows](docs/workflows.md#consumer-workflows).
+
+## 2.10.0 - 2026-12-16
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.10.0 tag and release.
+
+### Added
+
+- Add a `valkey-tls` service fixture: a TLS-only, password-protected Valkey
+  primary and one replica that follows it over TLS, trusting a CA generated
+  for each lease. The certificate names only `localhost`, so consumers can
+  prove server-name verification, and the primary allows `DEBUG RESTART` for
+  in-place restart tests. See [Service Fixtures](docs/services.md#tls-valkey).
+
+## 2.9.1 - 2026-12-16
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.9.1 tag and release.
+
+### Changed
+
+- Pin glippy v1.14.0 for the lint floor. `nil-flow` now reports a map or
+  pointer that `json.Unmarshal` or `(*json.Decoder).Decode` may leave nil for
+  a JSON `null` when it is written or dereferenced, so a module that decodes
+  into a map and then writes to it can gain findings; regenerate its baseline
+  with `golib lint baseline`. glippy v1.14.0 also refuses to write a
+  baseline when a package does not load or type-check, so `golib lint
+  baseline` fails for such a module without writing its baseline. See
+  [Verification](docs/verification.md#lint-floor).
+
 - Stop running gitleaks' `generic-api-key` detector on Markdown files and test
   fixtures (`*_test.go` and anything under `testdata/`). It caused most
   secrets-gate false positives on checksums, digests and public examples.
@@ -33,14 +107,6 @@ All notable changes to this project are documented in this file.
   This replaces the unreleased structural `CHANGELOG.md` decision-digest
   rule, which is removed together with the 16 exact allowlist entries the
   new scope made redundant. See [Security](docs/security.md).
-- Remove every repository-specific exception from the central secrets
-  policy, which now holds only the `generic-api-key` scope, the CI
-  tooling checkout exclusion and the historical apidiff tool-version
-  identities every repository shares. Repositories carry their own reviewed
-  false positives as exact fingerprints in a root `.gitleaksignore`; a
-  repository that relied on a central exception fails the secrets gate
-  until it adds those entries. The pinned-scanner tests for the removed
-  exceptions are deleted.
 
 - Fail a pull-request run of the reusable `library-ci.yml` workflow or
   `make local-ci` before any secret scan when its base is missing or not a
@@ -50,16 +116,16 @@ All notable changes to this project are documented in this file.
   scanning only the base-to-head commits and changed paths; for
   security-enabled modules, full-history secret scans run in scheduled,
   manual and release dry-run checks. See [Security](docs/security.md).
-- Build the pinned gitleaks scanner once with the caller's environment and
-  run it isolated from personal and system Git configuration, system
-  attributes, `GIT_DIFF_OPTS` and init templates, with the history snapshot
-  created from an empty template. Local history scans therefore ignore
-  personal and system Git configuration and attributes that could drop
-  findings, the root commit or commit attribution, while the scanner's
-  module download keeps the caller's proxy and certificate configuration.
-  Explicit log options for the patch format remain as defence in depth.
 
 ### Fixed
+
+- Require a `lint-floor` scanner row, for the glippy lint floor, in place of
+  `staticcheck` in the security matrix schema and `golib security validate`.
+  No gate runs standalone Staticcheck since 2.9.0. The existing
+  `staticcheck` row stays valid as the retired name for the lint-floor row,
+  only at the revision it was recorded for; a module record that carries
+  both names is rejected. See the
+  [ecosystem security contract](docs/ecosystem/security/README.md).
 
 - New decision-digest changelog lines no longer need a secrets-policy edit or
   a tools release; `generic-api-key` no longer runs on Markdown.

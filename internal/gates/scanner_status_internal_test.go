@@ -13,6 +13,7 @@ func TestSecretScannerFailureClassificationWithoutOutput(t *testing.T) {
 	for _, test := range []struct {
 		name           string
 		chunks         []string
+		status         int
 		tool           string
 		cancel         bool
 		overflow       bool
@@ -20,17 +21,15 @@ func TestSecretScannerFailureClassificationWithoutOutput(t *testing.T) {
 		succeeded      bool
 		findings       bool
 	}{
-		{name: "history findings", chunks: []string{"private-payload\nexit status 42\n"}, findings: true},
-		{name: "split findings", chunks: []string{"private-payload\nex", "it status ", "42", "\n"}, findings: true},
-		{name: "empty prefix", chunks: []string{"exit status 42\n"}, findings: true},
-		{name: "ordinary failure", chunks: []string{"private-payload\nexit status 1\n"}},
-		{name: "nonterminal marker", chunks: []string{"exit status 42\nexit status 1\n"}},
-		{name: "embedded marker", chunks: []string{"private-payload exit status 42\n"}},
-		{name: "unterminated marker", chunks: []string{"exit status 42"}},
-		{name: "other scanner", tool: "example.invalid/scanner@v1", chunks: []string{"exit status 42\n"}},
-		{name: "canceled findings", cancel: true, chunks: []string{"exit status 42\n"}},
-		{name: "overflowed findings", overflow: true, chunks: []string{"exit status 42\n"}},
-		{name: "stderr overflowed findings", stderrOverflow: true, chunks: []string{"exit status 42\n"}},
+		{name: "history findings", chunks: []string{"private-payload\n"}, status: 42, findings: true},
+		{name: "findings without output", status: 42, findings: true},
+		{name: "exit 1 with marker text", chunks: []string{"private-payload\nexit status 42\n"}, status: 1},
+		{name: "marker text without status", chunks: []string{"exit status 42\n"}},
+		{name: "ordinary failure", chunks: []string{"private-payload\nexit status 1\n"}, status: 1},
+		{name: "other scanner", tool: "example.invalid/scanner@v1", status: 42},
+		{name: "canceled findings", cancel: true, status: 42},
+		{name: "overflowed findings", overflow: true, status: 42},
+		{name: "stderr overflowed findings", stderrOverflow: true, status: 42},
 		{name: "successful command", succeeded: true, chunks: []string{"exit status 42\n"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -74,6 +73,9 @@ func TestSecretScannerFailureClassificationWithoutOutput(t *testing.T) {
 				if test.succeeded {
 					return nil
 				}
+				if test.status != 0 {
+					return exitStatusError{code: test.status, cause: failure}
+				}
 				return failure
 			}}}
 			err := runner.securityTool(ctx, &announced, ".", "secrets-history", ".", tool, "git", ".")
@@ -97,3 +99,16 @@ func TestSecretScannerFailureClassificationWithoutOutput(t *testing.T) {
 		})
 	}
 }
+
+// exitStatusError is a typed process exit status, as the process executor
+// reports for a scanner that exits with a non-zero code.
+type exitStatusError struct {
+	code  int
+	cause error
+}
+
+// Error reports only the cause, so tests can tell scanner-written text apart
+// from the process failure.
+func (err exitStatusError) Error() string { return err.cause.Error() }
+func (err exitStatusError) ExitCode() int { return err.code }
+func (err exitStatusError) Unwrap() error { return err.cause }

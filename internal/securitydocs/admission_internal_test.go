@@ -112,6 +112,19 @@ func TestAdmitModulesPreservesScannerVerdictAndResidualConsistency(t *testing.T)
 		{"unknown residual", "module record references unknown residual risk", func(value *moduleRecord) { value.Verdict.ResidualRisks = []string{"SEC-2"} }},
 		{"omitted accepted risk", "passing verdict omits an accepted risk", func(value *moduleRecord) { value.Verdict.ResidualRisks = nil }},
 		{"blocked with failed scanner", "", func(value *moduleRecord) { value.Verdict.Status = "blocked"; value.Scanners[0].Status = "failed" }},
+		{"retired and successor scanner", "module record has duplicate scanner", func(value *moduleRecord) {
+			value.Revision = "f5c446ed762f5aeb75ab5b0c495cfe60e4b3e215"
+			retired := value.Scanners[0]
+			retired.Name = "staticcheck"
+			value.Scanners = append(value.Scanners, retired)
+		}},
+		{"retired scanner at new revision", "module record uses a retired scanner name", func(value *moduleRecord) {
+			for index := range value.Scanners {
+				if value.Scanners[index].Name == "lint-floor" {
+					value.Scanners[index].Name = "staticcheck"
+				}
+			}
+		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			value := decoded.Modules[0]

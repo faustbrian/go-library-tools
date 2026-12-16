@@ -593,7 +593,7 @@ func TestReleaseModuleSelectorFlowsThroughHostedReleasePaths(t *testing.T) {
 		return ""
 	}
 	releaseCheckScript := assertReleaseStep("repository-contract", "Validate release contract", "inputs.release_dry_run == true", "${{ inputs.release_module }}", `golib release check`)
-	qualityRehearsalScript := assertReleaseStep("quality", "Run release rehearsal", "inputs.release_dry_run == true", "${{ inputs.release_module }}", `golib release dry-run`)
+	qualityRehearsalScript := assertReleaseStep("quality", "Run release rehearsal", "inputs.release_dry_run == true && matrix.shard.index == 0", "${{ inputs.release_module }}", `golib release dry-run`)
 	rehearsalOwners := make([]string, 0, 1)
 	for job, definition := range reusable.Jobs {
 		for _, step := range definition.Steps {
@@ -2050,7 +2050,7 @@ func releaseNativeEvidence(t *testing.T, sha, prHead, other, defect string) stri
 
 func releaseSecurityDocuments(t *testing.T, revision string) ([]byte, []byte) {
 	t.Helper()
-	names := []string{"codeql", "dependency-review", "go-vet", "gosec", "govulncheck", "license", "owned-analysis", "secret-current-tree", "secret-history", "staticcheck", "workflow-analysis"}
+	names := []string{"codeql", "dependency-review", "go-vet", "gosec", "govulncheck", "license", "lint-floor", "owned-analysis", "secret-current-tree", "secret-history", "workflow-analysis"}
 	scanners := make([]map[string]any, 0, len(names))
 	for _, name := range names {
 		scanners = append(scanners, map[string]any{

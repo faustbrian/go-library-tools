@@ -141,6 +141,7 @@ if [[ "${command_arguments[0]:-}" == run ]]; then
         if [[ "${argument}" == *@* ]]; then
             versioned_tool=1
             case "${argument}" in
+                # Pinned consumer revisions' make ci may run older golib releases that still go run gitleaks.
                 github.com/zricethezav/gitleaks/v8@*) preserve_tool_directory=1 ;;
             esac
             break

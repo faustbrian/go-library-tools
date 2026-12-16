@@ -77,7 +77,8 @@ Secret scanning uses a centrally generated policy and does not load the
 repository-owned `.gitleaks.toml`. The generated configuration is task-owned
 and removed after the scan. It holds no repository-specific exception; its
 path rules exclude the immutable CI tooling checkout, scope `generic-api-key`
-and admit the shared historical apidiff tool-version identities. The `generic-api-key` detector does not run on Markdown files or test fixtures
+and admit the shared historical apidiff tool-version identities. The
+`generic-api-key` detector does not run on Markdown files or test fixtures
 (`*_test.go` and `testdata/`); every other detector still scans them. All
 other tracked and untracked repository paths remain in scope. See
 [Security](security.md).

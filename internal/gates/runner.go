@@ -85,6 +85,10 @@ type Command struct {
 	// boundedScanner is only set by owned scanner/source/test command callers.
 	// It does not claim containment of arbitrary repository code.
 	boundedScanner bool
+	// isolatedGit drops every inherited GIT_* variable before Env applies, so
+	// an owned scanner cannot read the caller's repository, attribute source or
+	// command-scope Git configuration.
+	isolatedGit bool
 	// Name is the executable name/path; secrets must not be supplied as arguments.
 	Name string
 	// Args is a borrowed explicit argv slice, without shell interpolation.
@@ -113,11 +117,7 @@ type boundedProcessOutput struct {
 	written  int
 	overflow bool
 	onLimit  func()
-	// Only a fixed owned terminal line may be recognized; stream text is never retained.
-	terminalLine       string
-	terminalLineOffset int
-	terminalLineMatch  bool
-	metadata           *secretMetadata
+	metadata *secretMetadata
 }
 
 func (output *boundedProcessOutput) Write(value []byte) (int, error) {
@@ -137,21 +137,6 @@ func (output *boundedProcessOutput) Write(value []byte) (int, error) {
 	if output.metadata != nil {
 		output.metadata.write(value)
 	}
-	if output.terminalLine != "" {
-		for _, character := range value {
-			if character == '\n' {
-				output.terminalLineMatch = output.terminalLineOffset == len(output.terminalLine)
-				output.terminalLineOffset = 0
-				continue
-			}
-			output.terminalLineMatch = false
-			if output.terminalLineOffset >= 0 && output.terminalLineOffset < len(output.terminalLine) && character == output.terminalLine[output.terminalLineOffset] {
-				output.terminalLineOffset++
-			} else {
-				output.terminalLineOffset = -1
-			}
-		}
-	}
 	output.mutex.Unlock()
 	return len(value), nil
 }
@@ -170,12 +155,6 @@ func (output *boundedProcessOutput) didOverflow() bool {
 	output.mutex.Lock()
 	defer output.mutex.Unlock()
 	return output.overflow
-}
-
-func (output *boundedProcessOutput) matchedTerminalLine() bool {
-	output.mutex.Lock()
-	defer output.mutex.Unlock()
-	return !output.overflow && output.terminalLineMatch
 }
 
 func (output *boundedProcessOutput) findingMetadata() string {
@@ -789,7 +768,7 @@ func (runner Runner) withGitleaksScans(ctx context.Context, scan func(stage, dir
 	if runner.secretChanges != nil {
 		logOptions = "--full-history --diff-merges=first-parent --no-renames " + gitleaksLogFormatOptions + " " + runner.secretChanges.base + ".." + runner.secretChanges.head
 	}
-	environment := gitleaksScannerEnvironment(sources.template)
+	environment := gitleaksScannerEnvironment(sources.template, sources.home)
 	if err := scan("secrets-history", sources.history, environment, []string{
 		"git", ".", "--config", configPath, "--log-opts=" + logOptions, "--ignore-gitleaks-allow",
 		"--gitleaks-ignore-path", sources.ignoreRoot, "--no-banner", "--redact"}); err != nil {
@@ -815,17 +794,33 @@ func (runner Runner) withGitleaksScans(ctx context.Context, scan func(stage, dir
 const gitleaksLogFormatOptions = "--root --pretty=medium --date=default --no-decorate --no-show-signature --no-abbrev-commit --no-color --src-prefix=a/ --dst-prefix=b/ --no-relative --no-ext-diff --no-textconv --inter-hunk-context=0 --submodule=short"
 
 // gitleaksScannerEnvironment isolates the built scanner from the caller's Git
-// configuration and attributes: personal and system config, system
-// attributes, GIT_DIFF_OPTS and init templates can otherwise hide history
-// patches or change their format. The snapshot repository is itself created
-// from the same empty template, so it carries no copied config or attributes.
-func gitleaksScannerEnvironment(template string) map[string]string {
+// configuration and attributes: personal, XDG-default and system config and
+// attributes, command-scope config, GIT_DIFF_OPTS and init templates can
+// otherwise hide history patches or change their format. HOME and
+// XDG_CONFIG_HOME point at an empty task-owned directory; the scanner command
+// also drops every inherited GIT_* variable (isolatedGit). The snapshot
+// repository is created from the same empty template, so it carries no copied
+// config or attributes.
+func gitleaksScannerEnvironment(template, home string) map[string]string {
+	environment := gitleaksSnapshotEnvironment(home)
+	environment["GIT_ATTR_NOSYSTEM"] = "1"
+	environment["GIT_DIFF_OPTS"] = ""
+	environment["GIT_TEMPLATE_DIR"] = template
+	return environment
+}
+
+// gitleaksSnapshotEnvironment is the configuration isolation the history
+// snapshot's own init, fetch and object checks also use, so caller settings
+// such as url.insteadOf or fetch options cannot change the snapshot. The
+// bundle that reads the caller's repository keeps the caller's environment.
+func gitleaksSnapshotEnvironment(home string) map[string]string {
 	return map[string]string{
-		"GIT_CONFIG_GLOBAL":   os.DevNull,
-		"GIT_CONFIG_NOSYSTEM": "1",
-		"GIT_ATTR_NOSYSTEM":   "1",
-		"GIT_DIFF_OPTS":       "",
-		"GIT_TEMPLATE_DIR":    template,
+		"HOME":                  home,
+		"XDG_CONFIG_HOME":       home,
+		"GIT_CONFIG_GLOBAL":     os.DevNull,
+		"GIT_CONFIG_NOSYSTEM":   "1",
+		"GIT_CONFIG_COUNT":      "0",
+		"GIT_CONFIG_PARAMETERS": "",
 	}
 }
 
@@ -1050,11 +1045,10 @@ func (runner Runner) securityToolEnvironment(ctx context.Context, output io.Writ
 				defer func() { clear(report.data.Bytes()); report.data.Reset() }()
 			}
 			if gitleaks {
+				// Gitleaks reserves exit status 42 here for completed findings; its
+				// setup and scanning errors still use status 1. Only the built
+				// scanner's typed exit status classifies findings, never its text.
 				stdout.metadata = &secretMetadata{}
-				// Gitleaks reserves 42 here for completed findings; its setup and
-				// scanning errors still use status 1. A built scanner exits 42 itself,
-				// while go run reports the child status as its final stderr line.
-				stderr.terminalLine = "exit status 42"
 			}
 			name, scannerArguments := "go", arguments
 			if binary != "" {
@@ -1070,7 +1064,7 @@ func (runner Runner) securityToolEnvironment(ctx context.Context, output io.Writ
 			}
 			err := runner.Executor.Run(ctx, Command{
 				cacheClass: verifierCache,
-				Name:       name, Args: scannerArguments, Dir: directory, Env: environment, boundedScanner: true,
+				Name:       name, Args: scannerArguments, Dir: directory, Env: environment, boundedScanner: true, isolatedGit: gitleaks,
 				Stdout: stdoutWriter, Stderr: stderr,
 			})
 			var overflow error
@@ -1081,7 +1075,7 @@ func (runner Runner) securityToolEnvironment(ctx context.Context, output io.Writ
 				var classification error
 				var gitleaksStatus interface{ ExitCode() int }
 				gitleaksFindings := errors.As(err, &gitleaksStatus) && gitleaksStatus.ExitCode() == 42
-				if err != nil && overflow == nil && ctx.Err() == nil && gitleaks && (gitleaksFindings || stderr.matchedTerminalLine()) {
+				if err != nil && overflow == nil && ctx.Err() == nil && gitleaks && gitleaksFindings {
 					classification = errors.New("secret-findings" + stdout.findingMetadata())
 				}
 				if err != nil && overflow == nil && ctx.Err() == nil && gosec {
