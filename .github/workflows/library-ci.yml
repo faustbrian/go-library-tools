@@ -408,13 +408,19 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          if [[ "${EVENT_NAME}" == pull_request || "${EVENT_NAME}" == push ]]; then
+          # Pull requests scan only base..head history plus changed paths.
+          # Pushes, schedules and manual runs keep the full-history scan.
+          if [[ "${EVENT_NAME}" == pull_request ]]; then
+            if [[ ! "${BASE_SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then
+              echo 'pull request secret checks require an immutable base commit' >&2
+              exit 1
+            fi
             golib_help="$(golib --help)"
             if ! grep -Fq 'golib secrets check [--base-sha <commit>]' <<<"${golib_help}"; then
               echo 'this workflow requires changed-content secret checks; adopt qualified capable tooling or explicit immutable source_bootstrap' >&2
               exit 1
             fi
-            golib secrets check --base-sha "${BASE_SHA:-}"
+            golib secrets check --base-sha "${BASE_SHA}"
           else
             golib secrets check
           fi
@@ -568,11 +574,20 @@ jobs:
               echo 'this workflow requires changed-content secret checks; select a qualified capable release or explicit immutable source_bootstrap' >&2
               exit 1
             fi
+            if [[ "${EVENT_NAME}" == pull_request && ! "${BASE_SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then
+              echo 'pull request checks require an immutable base commit' >&2
+              exit 1
+            fi
             arguments+=(--base-sha "${BASE_SHA:-}")
           fi
           while IFS= read -r directory; do
             arguments+=(--module "${directory}")
           done <<<"${directory_lines}"
+          # Pull requests scan only base..head secret history. Main pushes keep
+          # the full-history scan; the changed run still selects fuzz smoke.
+          if [[ "${EVENT_NAME:-}" == push ]]; then
+            golib secrets check
+          fi
           golib "${arguments[@]}"
       - name: Run release rehearsal
         if: inputs.release_dry_run == true

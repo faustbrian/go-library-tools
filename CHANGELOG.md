@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Scan secrets on pull requests only in the commits between the base and the
+  head plus the changed paths, and run the full-history scan on main pushes.
+  The reusable `library-ci.yml` workflow and `make local-ci`/`make
+  metadata-ci` now run `golib secrets check` over full history on push events
+  instead of the base-to-head range, and fail a pull-request run whose base is
+  missing or not an immutable commit. Scheduled, manual and release runs keep
+  the full-history scan. See [Security](docs/security.md).
+
 - Run glippy as the lint floor in place of golangci-lint, NilAway and
   standalone Staticcheck. `golib check` builds a pinned glippy and runs it in
   every lint-enabled module with one canonical embedded configuration that

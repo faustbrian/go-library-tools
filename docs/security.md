@@ -70,9 +70,17 @@ route retains its original parent-bound evidence rather than rebinding it to
 new executable, dependency, manifest or workflow content.
 
 Security-enabled modules run pinned govulncheck, standalone gosec, a centrally
-owned go-analysis security policy, full-history gitleaks with a centrally owned
-configuration, a current-tree scan that includes existing generated artifacts, license
-checks during ordinary local/PR checks as well as the full gate. Only the full
+owned go-analysis security policy, gitleaks with a centrally owned
+configuration over Git history and the current tree (including existing
+generated artifacts), and license checks during ordinary local/PR checks as
+well as the full gate. Pull-request runs (`--base-sha <commit>`) scan every
+commit between the immutable base and HEAD, so a credential added in any PR
+commit fails even when a later commit removes it, plus the current contents of
+the changed paths; findings older than the base no longer block an unrelated
+PR. Main pushes, scheduled and manual runs, and release checks keep the
+full-history and full current-tree scan, so history retains its coverage. A
+pull-request run with a missing, malformed or non-ancestor base fails instead
+of narrowing the scan. Only the full
 gate adds SBOM generator validation. Repository-owned `.gitleaksignore` files
 are rejected before execution,
 and inline `gitleaks:allow` directives are ignored by both scans. Source-level

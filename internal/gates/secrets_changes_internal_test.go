@@ -319,3 +319,54 @@ func TestChangedSecretsLocalRejectsNonAncestorWithSecurityDisabled(t *testing.T)
 		t.Fatal("nonancestor base accepted with security disabled")
 	}
 }
+
+// Pull-request scans cover only base..HEAD history plus changed paths, while
+// the full-history scan used by pushes, schedules and releases keeps failing on
+// an old finding that is no longer in the current tree.
+func TestPullRequestAndFullHistorySecretScopesPinnedScanner(t *testing.T) {
+	if os.Getenv("GOLIB_GITLEAKS_INTEGRATION") != "1" {
+		t.Skip("opt-in pinned scanner integration")
+	}
+	root, _, write, commit := changedSecretFixture(t)
+	credential := strings.Join([]string{"Z9y8X7w6", "V5u4T3s2", "R1q0P9o8", "N7m6L5k4", "J3i2H1g0", "F9e8D7c6", "B5a4Z3y2", "X1w0V9u8"}, "")
+	write("README.md", "documentation\n")
+	write("history-only.txt", "api_key="+credential+"\n")
+	commit()
+	if err := os.Remove(filepath.Join(root, "history-only.txt")); err != nil {
+		t.Fatal(err)
+	}
+	base := commit()
+	write("unrelated.txt", "unrelated change\n")
+	commit()
+	var output bytes.Buffer
+	executor, cleanup, err := NewProcessExecutor(root, io.Discard, io.Discard)
+	if err != nil {
+		t.Fatal("executor setup failed")
+	}
+	t.Cleanup(func() {
+		if err := cleanup(); err != nil {
+			t.Error("executor cleanup failed")
+		}
+	})
+	runner := Runner{Root: root, Executor: executor, Output: &output}
+	if err := runner.SecretsChanges(t.Context(), base); err != nil {
+		t.Fatal("unrelated pull request failed on a finding older than its base")
+	}
+	err = runner.Secrets(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "secrets-history") || !strings.Contains(err.Error(), "secret-findings") {
+		t.Fatal("full-history scan missed a finding that only remains in history")
+	}
+	write("added.txt", "api_key="+credential+"\n")
+	commit()
+	if err := os.Remove(filepath.Join(root, "added.txt")); err != nil {
+		t.Fatal(err)
+	}
+	commit()
+	err = runner.SecretsChanges(t.Context(), base)
+	if err == nil || !strings.Contains(err.Error(), "secrets-history") || !strings.Contains(err.Error(), "secret-findings") {
+		t.Fatal("pull request credential removed by a later commit escaped the scan")
+	}
+	if strings.Contains(output.String()+err.Error(), credential) {
+		t.Fatal("scanner disclosed the credential")
+	}
+}

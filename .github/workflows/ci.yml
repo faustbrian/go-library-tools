@@ -343,7 +343,7 @@ jobs:
           export GOTMPDIR="${task}/tmp" TMPDIR="${task}/tmp"
           test "$(go env GOVERSION)" = go1.27.5
           go test -p=1 ./internal/gates \
-            -run '^(TestChangedSecretsPinnedScannerRetainsFindings|TestEthereumTrieFixturePolicyHosted|TestJSONAPIDecisionDigestPolicyHosted|TestOpenAPIDecisionDigestPolicyIntegration|TestIdentityEvidencePolicyPinnedScanner|TestIdentitySourcePolicyPinnedScanner|TestGitHubPublicExamplesPolicyIntegration|TestPublicPasswordAndGitHubMetadataPinnedScanner|TestPublicPolicySourceHistoryPinnedScanner|TestEmbeddedGitleaksPolicyPinnedScanner)$' -count=1 -timeout=15m
+            -run '^(TestChangedSecretsPinnedScannerRetainsFindings|TestPullRequestAndFullHistorySecretScopesPinnedScanner|TestEthereumTrieFixturePolicyHosted|TestJSONAPIDecisionDigestPolicyHosted|TestOpenAPIDecisionDigestPolicyIntegration|TestIdentityEvidencePolicyPinnedScanner|TestIdentitySourcePolicyPinnedScanner|TestGitHubPublicExamplesPolicyIntegration|TestPublicPasswordAndGitHubMetadataPinnedScanner|TestPublicPolicySourceHistoryPinnedScanner|TestEmbeddedGitleaksPolicyPinnedScanner)$' -count=1 -timeout=15m
 
   compatibility-consumer-scope:
     name: Compatibility consumer scope
