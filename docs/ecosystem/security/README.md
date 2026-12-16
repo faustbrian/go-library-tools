@@ -14,9 +14,11 @@ status, immutable result digest, evidence pointer, and release verdict for an
 immutable module revision. Passing rows require a successful result from every
 governed scanner. The `lint-floor` scanner is the glippy lint floor that
 `golib check` runs. It replaced standalone Staticcheck, so `staticcheck` is a
-retired name: an existing row keeps it and still counts as the lint-floor row,
-because historical results are not relabeled. A module record carries at most
-one of the two names. Every residual-risk identifier must be an
+retired name. The existing row at revision
+`f5c446ed762f5aeb75ab5b0c495cfe60e4b3e215` keeps it and still counts as the
+lint-floor row, because historical results are not relabeled; a record at any
+other revision must use `lint-floor`. A module record carries at most one of
+the two names. Every residual-risk identifier must be an
 accepted, time-bounded risk owned by the same module; critical and high risks
 cannot be accepted into a passing verdict.
 

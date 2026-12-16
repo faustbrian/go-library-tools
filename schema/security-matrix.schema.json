@@ -45,7 +45,11 @@
       },
       "allOf": [
         {
-          "$comment": "staticcheck is a retired name for lint-floor kept for existing records; a record carries at most one of them.",
+          "$comment": "staticcheck is the retired name of lint-floor, kept only for the existing record at this revision; a record carries at most one of them.",
+          "if": {"required": ["scanners"], "properties": {"scanners": {"contains": {"properties": {"name": {"const": "staticcheck"}}}}}},
+          "then": {"properties": {"revision": {"enum": ["f5c446ed762f5aeb75ab5b0c495cfe60e4b3e215"]}}}
+        },
+        {
           "not": {"properties": {"scanners": {"allOf": [
             {"contains": {"properties": {"name": {"const": "lint-floor"}}}},
             {"contains": {"properties": {"name": {"const": "staticcheck"}}}}

@@ -469,10 +469,6 @@ func TestValidateDistinguishesPassingAndNonpassingScannerRows(t *testing.T) {
 		{"pass inapplicable middle", "pass", strings.Replace(complete, scanner("gosec", "passed"), scanner("gosec", "not-applicable"), 1), false},
 		{"pass inapplicable last", "pass", strings.Replace(complete, scanner("workflow-analysis", "passed"), scanner("workflow-analysis", "not-applicable"), 1), false},
 		{"pass duplicate", "pass", complete + "," + scanner("gosec", "passed"), false},
-		{"pass retired staticcheck", "pass", strings.Replace(complete, scanner("lint-floor", "passed"), scanner("staticcheck", "passed"), 1), true},
-		{"pass lint-floor and retired staticcheck", "pass", strings.Replace(complete, scanner("codeql", "passed"), scanner("staticcheck", "passed"), 1), false},
-		{"fail lint-floor and retired staticcheck", "fail", scanner("lint-floor", "failed") + "," + scanner("staticcheck", "passed"), false},
-		{"fail retired staticcheck", "fail", scanner("staticcheck", "failed"), true},
 		{"fail empty", "fail", "", true},
 		{"fail partial", "fail", scanner("gosec", "failed"), true},
 		{"fail duplicate scanner", "fail", scanner("gosec", "failed") + "," + scanner("gosec", "passed"), false},
@@ -484,6 +480,35 @@ func TestValidateDistinguishesPassingAndNonpassingScannerRows(t *testing.T) {
 			root := t.TempDir()
 			write(t, filepath.Join(root, "risk-register.json"), `{"schema_version":1,"risks":[]}`)
 			value := strings.Replace(matrix(test.scannerRows, "[]"), `"status":"pass"`, `"status":"`+test.status+`"`, 1)
+			write(t, filepath.Join(root, "security-matrix.json"), value)
+			if err := securitydocs.Validate(root); (err == nil) != test.valid {
+				t.Fatalf("Validate() error = %v, want valid=%t", err, test.valid)
+			}
+		})
+	}
+}
+
+func TestValidateLimitsRetiredStaticcheckToItsExistingRecord(t *testing.T) {
+	const existing = "f5c446ed762f5aeb75ab5b0c495cfe60e4b3e215"
+	complete := scanners("passed")
+	retired := strings.Replace(complete, scanner("lint-floor", "passed"), scanner("staticcheck", "passed"), 1)
+	for _, test := range []struct {
+		name, status, revision, scannerRows string
+		valid                               bool
+	}{
+		{"pass lint-floor at existing revision", "pass", existing, complete, true},
+		{"pass retired staticcheck at existing revision", "pass", existing, retired, true},
+		{"pass retired staticcheck at new revision", "pass", "0123456789abcdef0123456789abcdef01234567", retired, false},
+		{"fail retired staticcheck at existing revision", "fail", existing, scanner("staticcheck", "failed"), true},
+		{"fail retired staticcheck at new revision", "fail", "0123456789abcdef0123456789abcdef01234567", scanner("staticcheck", "failed"), false},
+		{"pass lint-floor and retired staticcheck", "pass", existing, strings.Replace(complete, scanner("codeql", "passed"), scanner("staticcheck", "passed"), 1), false},
+		{"fail lint-floor and retired staticcheck", "fail", existing, scanner("lint-floor", "failed") + "," + scanner("staticcheck", "passed"), false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			write(t, filepath.Join(root, "risk-register.json"), `{"schema_version":1,"risks":[]}`)
+			value := strings.Replace(matrix(test.scannerRows, "[]"), `"status":"pass"`, `"status":"`+test.status+`"`, 1)
+			value = strings.Replace(value, `"revision":"0123456789abcdef0123456789abcdef01234567"`, `"revision":"`+test.revision+`"`, 1)
 			write(t, filepath.Join(root, "security-matrix.json"), value)
 			if err := securitydocs.Validate(root); (err == nil) != test.valid {
 				t.Fatalf("Validate() error = %v, want valid=%t", err, test.valid)

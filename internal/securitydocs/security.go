@@ -55,10 +55,16 @@ var requiredScanners = []string{
 // retiredScanners maps a scanner name that no gate runs any more to the
 // required scanner that replaced it. Existing records keep their original
 // rows rather than relabeling them as observations of the successor, so a
-// retired row still satisfies its successor's requirement. A record must not
-// carry both names.
-var retiredScanners = map[string]string{
-	"staticcheck": "lint-floor",
+// retired row still satisfies its successor's requirement, but only for the
+// module revisions recorded before the retirement. A record must not carry
+// both names.
+var retiredScanners = map[string]retiredScanner{
+	"staticcheck": {successor: "lint-floor", revisions: []string{"f5c446ed762f5aeb75ab5b0c495cfe60e4b3e215"}},
+}
+
+type retiredScanner struct {
+	successor string
+	revisions []string
 }
 
 type riskRegister struct {
@@ -258,9 +264,12 @@ func admitModules(records []moduleRecord, risksByID map[string]risk, matrixDiges
 		failed := false
 		seenScanners := map[string]struct{}{}
 		for _, scanner := range module.Scanners {
-			required, retired := retiredScanners[scanner.Name]
-			if !retired {
-				required = scanner.Name
+			required := scanner.Name
+			if retired, exists := retiredScanners[scanner.Name]; exists {
+				if !member(module.Revision, retired.revisions...) {
+					return errors.New("module record uses a retired scanner name")
+				}
+				required = retired.successor
 			}
 			if !member(required, requiredScanners...) || strings.TrimSpace(scanner.ToolVersion) == "" ||
 				strings.TrimSpace(scanner.Command) == "" || strings.TrimSpace(scanner.Result) == "" ||

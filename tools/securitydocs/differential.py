@@ -14,6 +14,8 @@ import tempfile
 
 from jsonschema import Draft202012Validator
 
+RETIRED_STATICCHECK_REVISION = "f5c446ed762f5aeb75ab5b0c495cfe60e4b3e215"
+
 
 def main():
     repository = pathlib.Path(sys.argv[1]).resolve()
@@ -148,8 +150,11 @@ def main():
     for row in retired["security-matrix.json"]["modules"][0]["scanners"]:
         if row["name"] == "lint-floor":
             row["name"] = "staticcheck"
-    cases.append(("pass-retired-staticcheck", retired, True))
+    cases.append(("pass-retired-staticcheck-new-revision", copy.deepcopy(retired), False))
+    retired["security-matrix.json"]["modules"][0]["revision"] = RETIRED_STATICCHECK_REVISION
+    cases.append(("pass-retired-staticcheck-existing-revision", retired, True))
     both_lint = copy.deepcopy(blocked)
+    both_lint["security-matrix.json"]["modules"][0]["revision"] = RETIRED_STATICCHECK_REVISION
     both_lint["security-matrix.json"]["modules"][0]["scanners"] = [
         dict(scanner, name="lint-floor"), dict(scanner, name="staticcheck"),
     ]
