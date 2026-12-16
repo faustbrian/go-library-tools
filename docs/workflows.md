@@ -134,10 +134,19 @@ modules. Fixture consumers can be scripts rather than Go import edges. Missing o
 Git input fails closed. Schedules, manual checks and explicit release rehearsals
 retain their whole-repository or explicit release selection.
 
-The quality job passes all selected directories to one
+The quality job splits the selected directories into shards of at most
+eight modules, dealt round-robin so shard sizes differ by at most one, and
+runs one matrix job per shard. Each shard passes its directories to one
 `golib check --local --base-sha <commit> --module <directory>
-[--module <directory> ...]` invocation for PR/main events,
-sharing its bounded executor session. These new capabilities require adopting
+[--module <directory> ...]` invocation for PR/main events, sharing a bounded
+executor session within the shard. A selection of eight or fewer modules keeps
+a single `Quality / selected modules` job; larger selections name each job
+`Quality / selected modules <n> of <total>`. Shards do not cancel each other
+on failure, and Required accepts the quality result only when every shard
+succeeds, so a failed, cancelled or missing shard fails it. When a
+metadata-only change skips quality, GitHub skips the job before it expands
+the matrix, so the skipped check shows the unexpanded name
+`${{ matrix.shard.name }}`; Required still accepts only that skip. These new capabilities require adopting
 a qualified capable release or reviewed source bootstrap; older workflow pins
 are unchanged. Committed-change inventory is a CI scope selector, not proof of
 uncommitted or untracked local work; contributors should select modules explicitly
@@ -145,7 +154,9 @@ or use `--all` for that work. Metadata-only documentation checks remain separate
 Owners with concurrency, lifecycle or integration risks add focused typed
 `local-test` operations to that same selected-module session. These retain named
 regressions and optional race builds without enabling old stress campaigns;
-their combined declared deadlines are capped at three minutes. See
+their combined declared deadlines are capped at three minutes per invocation.
+In the reusable workflow that cap, like the fuzz smoke candidate and target
+limits, applies to each module shard rather than to the whole selection. See
 [configuration](configuration.md) for admission and zero-match failure behavior.
 Ordinary runtime quality has a 30-minute job ceiling, including setup; only an
 explicitly selected release rehearsal retains the six-hour ceiling. Exhausting a
@@ -294,8 +305,8 @@ Older tooling without the applicable command fails closed;
 adopt the workflow and supporting tooling together.
 Exactly paired reusable-workflow and tooling-pin changes use metadata assurance
 in both installation modes, on pull requests and corresponding main pushes.
-Runtime-selected ordinary jobs pass the affected module matrix to one
-`golib check --local` invocation; bootstrapping does not select a campaign.
+Runtime-selected ordinary jobs pass each shard of the affected module matrix
+to one `golib check --local` invocation; bootstrapping does not select a campaign.
 Schedules and manual runs retain their applicable
 runtime route; release rehearsals remain explicitly dispatched. Every
 source-mode job removes the exact owned installation and ancillary caches in an
@@ -344,11 +355,13 @@ that a version is unavailable, so bootstrap archives cannot shadow a published
 module with different bytes.
 
 The reusable workflow keeps consumer policy in repository manifests. It builds
-a bounded selected module inventory, runs one quality invocation for that
-selection with module-specific gate attribution, uploads one aggregate
-`evidence-selected-modules` artifact containing repository-owned `.verification`
-evidence, and runs CodeQL. Repository secrets run once; all selected module
-security scans finish before repository tests execute. The caller's final `required` job converts the reusable-call
+a bounded selected module inventory, runs one quality invocation per module
+shard with module-specific gate attribution, uploads the repository-owned
+`.verification` evidence as `evidence-selected-modules` (or
+`evidence-selected-modules-<n>-of-<total>` per shard when the selection is
+sharded), and runs CodeQL. Repository secrets run once per shard; all of a
+shard's module security scans finish before its repository tests execute. A
+release rehearsal runs once, in the first shard. The caller's final `required` job converts the reusable-call
 result into the stable `Required` check used by branch protection.
 Set `release_dry_run: true` only for an explicit non-PR release rehearsal; a PR
 attempt is rejected before it can select campaign work. A full rehearsal is

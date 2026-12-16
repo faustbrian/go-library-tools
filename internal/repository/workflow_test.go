@@ -593,7 +593,7 @@ func TestReleaseModuleSelectorFlowsThroughHostedReleasePaths(t *testing.T) {
 		return ""
 	}
 	releaseCheckScript := assertReleaseStep("repository-contract", "Validate release contract", "inputs.release_dry_run == true", "${{ inputs.release_module }}", `golib release check`)
-	qualityRehearsalScript := assertReleaseStep("quality", "Run release rehearsal", "inputs.release_dry_run == true", "${{ inputs.release_module }}", `golib release dry-run`)
+	qualityRehearsalScript := assertReleaseStep("quality", "Run release rehearsal", "inputs.release_dry_run == true && matrix.shard.index == 0", "${{ inputs.release_module }}", `golib release dry-run`)
 	rehearsalOwners := make([]string, 0, 1)
 	for job, definition := range reusable.Jobs {
 		for _, step := range definition.Steps {

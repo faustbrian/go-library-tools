@@ -274,11 +274,12 @@ without secrets or write-capable credentials.
 
 History and current-source snapshots are acquired and scanned once per check
 invocation, before any repository tests or release consumer builds execute.
-The reusable workflow uses one invocation across selected modules, retaining
+The reusable workflow uses one invocation per module shard, retaining
 module-attributed analyzers and licenses. Full checks also validate SBOM
 generation. Standalone `--module` checks
 still perform both repository scans. Missing or failed source scans fail closed.
-All selected modules' vulnerability, gosec, owned-analysis, and license scans,
+Within each invocation, all selected modules' vulnerability, gosec,
+owned-analysis, and license scans,
 plus SBOM validation when selected, finish before repository execution; runtime
 service scopes remain module-owned and start afterward. Repository manifests
 are capped at 64 modules.

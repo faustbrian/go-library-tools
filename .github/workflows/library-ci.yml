@@ -63,6 +63,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       matrix: ${{ steps.modules.outputs.matrix }}
+      shards: ${{ steps.modules.outputs.shards }}
       deno: ${{ steps.modules.outputs.deno }}
       zsh: ${{ steps.modules.outputs.zsh }}
       runtime: ${{ steps.scope.outputs.runtime }}
@@ -264,8 +265,24 @@ jobs:
             matrix='[{"directory":".","artifact":"legacy-all"}]'
           fi
           [[ "$(jq 'length' <<<"${matrix}")" -gt 0 ]]
+          # Quality fans out over shards of at most eight selected modules,
+          # dealt round-robin so shard sizes differ by at most one. A
+          # selection of eight or fewer keeps one shard with the historical
+          # job and evidence names.
+          shards="$(jq -c --argjson size 8 '
+            length as $count | (($count + $size - 1) / $size | floor) as $total |
+            [range(0; $total) as $index | {
+              index: $index,
+              name: (if $total == 1 then "Quality / selected modules"
+                else "Quality / selected modules \($index + 1) of \($total)" end),
+              evidence: (if $total == 1 then "evidence-selected-modules"
+                else "evidence-selected-modules-\($index + 1)-of-\($total)" end),
+              modules: [to_entries[] | select(.key % $total == $index) | .value]
+            }]' <<<"${matrix}")"
+          [[ "$(jq '[.[].modules[]] | length' <<<"${shards}")" -eq "$(jq 'length' <<<"${matrix}")" ]]
           {
             echo "matrix=${matrix}"
+            echo "shards=${shards}"
             echo "deno=$(jq -r '.runtimes.deno // empty' <<<"${configuration}")"
             echo "zsh=$(jq -r '.runtimes.zsh // empty' <<<"${configuration}")"
           } >>"${GITHUB_OUTPUT}"
@@ -460,11 +477,17 @@ jobs:
           test ! -e "${GOLIB_SOURCE_INSTALL_ROOT}"
 
   quality:
-    name: Quality / selected modules
+    name: ${{ matrix.shard.name }}
     needs: prepare
     if: needs.prepare.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      # Every shard reports; Required accepts the matrix only when all
+      # shards succeed.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.prepare.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -542,7 +565,7 @@ jobs:
             'GOPRIVATE=' 'GONOPROXY=' 'GONOSUMDB=' >>"${GITHUB_ENV}"
       - name: Run repository module contracts
         env:
-          MODULE_MATRIX: ${{ needs.prepare.outputs.matrix }}
+          MODULE_MATRIX: ${{ toJSON(matrix.shard.modules) }}
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
         run: |
@@ -585,7 +608,7 @@ jobs:
           done <<<"${directory_lines}"
           golib "${arguments[@]}"
       - name: Run release rehearsal
-        if: inputs.release_dry_run == true
+        if: inputs.release_dry_run == true && matrix.shard.index == 0
         env:
           RELEASE_MODULE: ${{ inputs.release_module }}
         run: |
@@ -602,7 +625,7 @@ jobs:
         if: always() && hashFiles('.verification/**') != ''
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: evidence-selected-modules
+          name: ${{ matrix.shard.evidence }}
           path: .verification
           include-hidden-files: true
           if-no-files-found: error
