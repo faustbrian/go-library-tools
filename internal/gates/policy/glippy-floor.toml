@@ -50,8 +50,12 @@ nil-flow = "error"
 # unused.
 unused-identifier = "error"
 # Context and process lifecycle. A library should take its caller's context
-# and return errors; roots, detached contexts and process termination belong
-# in entrypoints. The floor has no entrypoint list, so each approved site
+# and return errors. These report context.Background, context.TODO and
+# context.WithoutCancel; struct fields that hold a context; the builtin
+# panic, os.Exit and the log.Fatal variants; http.DefaultClient and
+# http.DefaultTransport; and http.Client values built without a positive
+# Timeout. The floor has no entrypoint list, so main and cmd packages are
+# checked too, and each approved site, including a documented Must... panic,
 # carries its own //glippy:ignore with a reason. "warn" still fails under the
 # floor's default fail-on, so existing findings live in the module baseline
 # and new ones fail.

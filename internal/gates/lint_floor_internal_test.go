@@ -355,6 +355,13 @@ func TestLintFloorWarnRuleIntegration(t *testing.T) {
 	if err := floor(); err != nil {
 		t.Fatalf("approved site with a regenerated baseline did not pass: %v\n%s", err, analysis.String())
 	}
+	regenerated, err := os.ReadFile(filepath.Join(root, lintBaselineFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(regenerated, []byte("context/no-background")) {
+		t.Fatalf("regenerated baseline still lists the approved finding; the ignore should own it:\n%s", regenerated)
+	}
 	if strings.Contains(analysis.String(), "unused") {
 		t.Fatalf("reasoned ignore for a warn rule reported as unused\n%s", analysis.String())
 	}
