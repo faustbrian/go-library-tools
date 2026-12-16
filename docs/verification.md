@@ -76,9 +76,12 @@ manifest and `go.mod` identities must still agree.
 
 Secret scanning uses a centrally generated policy and does not load the
 repository-owned `.gitleaks.toml`. The generated configuration is task-owned
-and removed after the scan. Its narrow conjunction allowlists cover only
-centrally justified tool identities and exact synthetic security-test fixtures.
-The `generic-api-key` detector does not run on Markdown files or test fixtures
+and removed after the scan. Its path rules exclude the immutable CI tooling
+checkout, scope `generic-api-key` and admit the historical apidiff
+tool-version identities; of those, the Password `tools/versions.env` value
+and the go-library-tools `internal/gates/api.go` and rehearsal paths are the
+remaining kept repository-specific historical exceptions. The
+`generic-api-key` detector does not run on Markdown files or test fixtures
 (`*_test.go` and `testdata/`); every other detector still scans them. All
 other tracked and untracked repository paths remain in scope. See
 [Security](security.md).

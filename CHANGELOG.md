@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- Remove all but two of the repository-specific exceptions from the
+  central secrets policy, which now holds only the `generic-api-key`
+  scope, the CI tooling checkout exclusion and the historical apidiff
+  tool-version identities. Two of those identities remain as kept
+  repository-specific historical exceptions: the Password
+  `tools/versions.env` value and the go-library-tools
+  `internal/gates/api.go` and rehearsal paths. Repositories carry their
+  other reviewed false positives as exact fingerprints in a root
+  `.gitleaksignore`; a repository that relied on a removed central
+  exception fails the secrets gate until it adds those entries. The
+  pinned-scanner tests for the removed exceptions are deleted; the general
+  end-to-end cases of the deleted policy-source history test (a credential
+  only on a non-HEAD branch, an untracked credential, the exact redacted
+  location and unchanged refs) move to the shared secrets owner test. See
+  [Security](docs/security.md).
+
 ## 2.14.0 - 2026-12-16
 
 Recorded as a prepared release candidate on this date; public availability
