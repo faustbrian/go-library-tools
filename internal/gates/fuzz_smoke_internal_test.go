@@ -698,10 +698,7 @@ func TestFuzzSmokePreparationFailureCancellationAndServiceCleanup(t *testing.T) 
 	}
 }
 
-func TestFuzzSmokeCompilationHasItsOwnBudget(t *testing.T) {
-	if fuzzSmokeCompileBudget <= fuzzSmokeStepBudget || fuzzSmokeCompileBudget >= fuzzSmokePreparationBudget {
-		t.Fatal("compilation must get more than a step and stay inside the preparation budget")
-	}
+func TestFuzzSmokeCompilationUsesThePreparationDeadline(t *testing.T) {
 	root := t.TempDir()
 	var compileDeadline time.Time
 	runner := Runner{Root: root, Output: &bytes.Buffer{}}
@@ -717,14 +714,17 @@ func TestFuzzSmokeCompilationHasItsOwnBudget(t *testing.T) {
 		output := command.Args[slices.Index(command.Args, "-o")+1]
 		return os.WriteFile(output, []byte("binary"), 0o700)
 	}}
+	preparation, cancel := context.WithTimeout(t.Context(), fuzzSmokePreparationBudget)
+	defer cancel()
+	want, _ := preparation.Deadline()
 	module := inventory.Module{Directory: ".", ModulePath: "example"}
 	step := config.Step{Type: "go-test", Packages: []string{"."}, Fuzz: "^FuzzExample$"}
-	started := time.Now()
-	if _, err := runner.prepareFuzzSmoke(t.Context(), fuzzSmokeTarget{module: module, step: step, packageDirectory: root}, t.TempDir()); err != nil {
+	if _, err := runner.prepareFuzzSmoke(preparation, fuzzSmokeTarget{module: module, step: step, packageDirectory: root}, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	finished := time.Now()
-	if compileDeadline.Sub(finished) <= fuzzSmokeStepBudget || compileDeadline.Sub(started) > fuzzSmokeCompileBudget+time.Second {
-		t.Fatalf("compilation deadline %s after start, want more than %s and about %s", compileDeadline.Sub(started), fuzzSmokeStepBudget, fuzzSmokeCompileBudget)
+	// A large race-instrumented package may need more than one step budget;
+	// only the shared preparation ceiling bounds its compilation.
+	if !compileDeadline.Equal(want) {
+		t.Fatalf("compilation deadline = %s, want the preparation deadline %s", compileDeadline, want)
 	}
 }

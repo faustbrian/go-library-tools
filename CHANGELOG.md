@@ -6,11 +6,12 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
-- Give each fuzz smoke package compilation four minutes instead of two,
-  inside the unchanged five-minute preparation budget. A cold
+- Bound fuzz smoke package compilation only by the unchanged five-minute
+  preparation ceiling instead of a two-minute cap per compile. A cold
   race-instrumented compile of a large package could exceed two minutes on
   a hosted runner and fail the quality job after every other gate passed.
-  See [Verification](docs/verification.md).
+  The worst-case duration doesn't change. See
+  [Verification](docs/verification.md).
 
 ## 2.13.0 - 2026-12-16
 
