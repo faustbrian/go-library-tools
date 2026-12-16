@@ -42,6 +42,13 @@ All notable changes to this project are documented in this file.
   findings. Explicit log options for the patch format remain as defence in
   depth.
 
+## 2.11.0 - 2026-12-16
+
+Recorded as a prepared release candidate on this date; public availability
+requires the v2.11.0 tag and release.
+
+### Changed
+
 - Shard library-ci's `Quality / selected modules` job. It now runs one
   matrix job per group of at most eight selected modules, so each job's
   share of a repository with many modules is bounded. A selection of
