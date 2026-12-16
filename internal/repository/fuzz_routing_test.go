@@ -13,11 +13,13 @@ func TestReusableChangedLocalFuzzUsesPRAndPushBase(t *testing.T) {
 	for _, scenario := range []struct {
 		event          string
 		changedSecrets bool
+		base           string
 	}{
-		{"pull_request", true}, {"push", true},
-		{"pull_request", false}, {"push", false},
+		{"pull_request", true, strings.Repeat("a", 40)}, {"push", true, strings.Repeat("a", 40)},
+		{"pull_request", false, strings.Repeat("a", 40)}, {"push", false, strings.Repeat("a", 40)},
+		{"pull_request", true, ""}, {"pull_request", true, "HEAD"},
 	} {
-		t.Run(scenario.event+map[bool]string{true: " capable", false: " missing secrets"}[scenario.changedSecrets], func(t *testing.T) {
+		t.Run(scenario.event+map[bool]string{true: " capable", false: " missing secrets"}[scenario.changedSecrets]+" base "+scenario.base, func(t *testing.T) {
 			task := t.TempDir()
 			log := filepath.Join(task, "commands")
 			writeExecutable(t, filepath.Join(task, "golib"), `#!/usr/bin/env bash
@@ -33,7 +35,7 @@ else
   printf '%s\n' "$*" >>"$CHECK_LOG"
 fi
 `)
-			base := strings.Repeat("a", 40)
+			base := scenario.base
 			command := exec.CommandContext(t.Context(), "bash", "-c", step.Run)
 			capable := "false"
 			if scenario.changedSecrets {
@@ -41,9 +43,9 @@ fi
 			}
 			command.Env = append(os.Environ(), "PATH="+task+string(os.PathListSeparator)+os.Getenv("PATH"), "EVENT_NAME="+scenario.event, "BASE_SHA="+base, "MODULE_MATRIX=[{\"directory\":\".\"}]", "CHECK_LOG="+log, "CHANGED_SECRETS="+capable)
 			output, err := command.CombinedOutput()
-			if !scenario.changedSecrets {
+			if !scenario.changedSecrets || len(base) != 40 {
 				if err == nil {
-					t.Fatal("fuzz-capable tooling without changed secrets was accepted")
+					t.Fatal("incapable tooling or an invalid pull request base was accepted")
 				}
 				if _, err := os.Stat(log); !os.IsNotExist(err) {
 					t.Fatal("incapable tooling dispatched runtime checks")

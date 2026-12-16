@@ -70,9 +70,19 @@ route retains its original parent-bound evidence rather than rebinding it to
 new executable, dependency, manifest or workflow content.
 
 Security-enabled modules run pinned govulncheck, standalone gosec, a centrally
-owned go-analysis security policy, full-history gitleaks with a centrally owned
-configuration, a current-tree scan that includes existing generated artifacts, license
-checks during ordinary local/PR checks as well as the full gate. Only the full
+owned go-analysis security policy, gitleaks with a centrally owned
+configuration over Git history and the current tree (including existing
+generated artifacts), and license checks during ordinary local/PR checks as
+well as the full gate. Pull-request and main-push runs (`--base-sha
+<commit>`) scan every commit between the immutable base and HEAD, so a
+credential added in any of those commits fails even when a later commit
+removes it, plus the current contents of the changed paths; findings older
+than the base do not block an unrelated change. Full history and the full
+current tree are scanned by `golib secrets check` without `--base-sha`, and,
+for security-enabled modules, by release dry-runs, the full `golib check`
+gate, and scheduled or manual runs. A pull-request run with a missing or
+malformed base fails before scanning, and an unknown or non-ancestor base
+fails instead of narrowing the scan. Only the full
 gate adds SBOM generator validation. Inline `gitleaks:allow` directives are
 ignored by both scans. Source-level native gosec suppressions must name exact
 rules and include a reason, while `nolint:gosec` explanations must appear on
@@ -80,14 +90,14 @@ the same comment line.
 
 A repository owns its own secret-scan false positives through a repository-root
 `.gitleaksignore`. Its trust boundary is that repository's own review of the
-file, and the shared policy and rules stay unchanged. The file must be a regular file (not a
-symlink) of at most 1 MiB and 10,000 entries. Apart from blank lines and lines
-starting with `#`, every line must be an exact gitleaks v8 fingerprint. Paths
-must be clean, relative, slash-separated and free of glob characters;
-wildcards, path-only or rule-only lines, duplicates, surrounding whitespace and
-any other content fail the gate before scanning, with a diagnostic that names
-only the line number. Both scans read the same validated entries with
-gitleaks' own matching:
+file, and the shared policy and rules stay unchanged. The file must be a
+regular file (not a symlink) of at most 1 MiB and 10,000 entries. Apart from
+blank lines and lines starting with `#`, every line must be an exact gitleaks
+v8 fingerprint. Paths must be clean, relative, slash-separated and free of glob
+characters; wildcards, path-only or rule-only lines, duplicates, surrounding
+whitespace and any other content fail the gate before scanning, with a
+diagnostic that names only the line number. Both scans read the same validated
+entries with gitleaks' own matching:
 
 - `<path>:<rule-id>:<line>` suppresses any present or future finding of that
   rule at that path and line, whatever its content, in every commit and in the

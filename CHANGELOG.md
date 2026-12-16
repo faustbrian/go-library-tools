@@ -9,9 +9,10 @@ All notable changes to this project are documented in this file.
 - Accept a repository-root `.gitleaksignore` in security-enabled checks
   when every entry is an exact gitleaks fingerprint. A
   `<path>:<rule-id>:<line>` entry suppresses any finding of that rule at
-  that path and line, whatever its content, in every commit and the current
-  tree, so it survives squash merges; a `<commit>:<path>:<rule-id>:<line>`
-  entry is bound to one commit's history finding. A repository can then clear a reviewed false positive
+  that path and line, whatever its content, in every commit and the
+  current tree, so it survives squash merges; a
+  `<commit>:<path>:<rule-id>:<line>` entry is bound to one commit's
+  history finding. A repository can then clear a reviewed false positive
   without a Tools change or release. Symlinks, oversized files, wildcards,
   path-only or rule-only lines and any other content still fail the gate,
   with a diagnostic that names only the line number. The entries apply in
@@ -24,6 +25,14 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Fail a pull-request run of the reusable `library-ci.yml` workflow or
+  `make local-ci` before any secret scan when its base is missing or not a
+  full commit SHA. A pull request takes its base only from the pull
+  request, never from the push `before` commit, so a missing base fails
+  instead of narrowing the scan. Pull requests and main pushes keep
+  scanning only the base-to-head commits and changed paths; for
+  security-enabled modules, full-history secret scans run in scheduled,
+  manual and release dry-run checks. See [Security](docs/security.md).
 - Pin the patch format of the gitleaks history scan with explicit log
   options, so personal or system Git settings such as `log.date`,
   `format.pretty` or `color.ui` cannot drop commit attribution or hide
