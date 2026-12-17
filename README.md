@@ -1,5 +1,12 @@
 # Go Library Tools
 
+> [!IMPORTANT]
+> This repository is retired and archived. Every go-* library now runs its own
+> CI with standard tools pinned in its own `tools/go.mod` (`scripts/check.sh`,
+> glippy, govulncheck, gosec, gitleaks and apidiff), so no library depends on
+> `golib`, its manifests or its shared workflows any more. Releases and
+> workflow references published here stay available for history only.
+
 `golib` provides a versioned repository contract for independently released Go
 libraries. It validates canonical manifests, runs proportional quality gates
 in task-owned environments, and owns generic service fixtures without copying
